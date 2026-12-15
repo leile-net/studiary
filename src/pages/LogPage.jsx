@@ -1,0 +1,396 @@
+import { useEffect, useRef, useState } from 'react'
+import DiaryPage from '../components/DiaryPage.jsx'
+import { PhotoIcon, STICKERS, Sticker } from '../components/Icons.jsx'
+import { durationMinutes, formatDuration, formatLong, timeRange } from '../lib/format.js'
+
+const AUTO = {
+  date: { x: 6, y: 6 },
+  time: { x: 6, y: 16 },
+  location: { x: 6, y: 28 },
+  rating: { x: 6, y: 40 },
+  notes: { x: 6, y: 54 },
+}
+
+function uid() {
+  return crypto.randomUUID()
+}
+
+function readImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      const max = 1000
+      const scale = Math.min(1, max / Math.max(img.width, img.height))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(img.width * scale))
+      canvas.height = Math.max(1, Math.round(img.height * scale))
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
+      URL.revokeObjectURL(url)
+      resolve(canvas.toDataURL('image/jpeg', 0.72))
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(url)
+      reject(new Error('Could not read that image.'))
+    }
+    img.src = url
+  })
+}
+
+function syncAuto(prev, specs) {
+  let next = prev
+  let changed = false
+  const ensure = () => {
+    if (!changed) {
+      next = [...prev]
+      changed = true
+    }
+  }
+  for (const spec of specs) {
+    const index = next.findIndex((el) => el.kind === spec.kind && String(el.id).startsWith('auto-'))
+    if (!spec.content) {
+      if (index >= 0) {
+        ensure()
+        next.splice(index, 1)
+      }
+      continue
+    }
+    if (index >= 0) {
+      if (next[index].content !== spec.content) {
+        ensure()
+        next[index] = { ...next[index], content: spec.content }
+      }
+    } else {
+      ensure()
+      const spot = AUTO[spec.kind]
+      next.push({
+        id: `auto-${spec.kind}`,
+        kind: spec.kind,
+        content: spec.content,
+        x: spot.x,
+        y: spot.y,
+        rotation: 0,
+        z_index: 1,
+      })
+    }
+  }
+  return changed ? next : prev
+}
+
+export default function LogPage({ locations, onAddLocation, onSubmit }) {
+  const [mode, setMode] = useState('details')
+  const [date, setDate] = useState('')
+  const [start, setStart] = useState('')
+  const [end, setEnd] = useState('')
+  const [locationId, setLocationId] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [newLocation, setNewLocation] = useState('')
+  const [rating, setRating] = useState('')
+  const [notes, setNotes] = useState('')
+  const [elements, setElements] = useState([])
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const stickerDragged = useRef(false)
+
+  const location = locations.find((item) => item.id === locationId)
+  const minutes = durationMinutes(start, end)
+
+  useEffect(() => {
+    setElements((prev) =>
+      syncAuto(prev, [
+        { kind: 'date', content: date ? `date: ${formatLong(date)}` : '' },
+        { kind: 'time', content: start && end && minutes > 0 ? timeRange(start, end, minutes) : '' },
+        { kind: 'location', content: location ? `📍${location.name}` : '' },
+        { kind: 'rating', content: rating ? `rating: ${rating}/10` : '' },
+        { kind: 'notes', content: notes },
+      ]),
+    )
+  }, [date, start, end, minutes, location, rating, notes])
+
+  async function addLocation() {
+    const name = newLocation.trim()
+    if (!name) return
+    setError('')
+    try {
+      const saved = await onAddLocation(name)
+      setLocationId(saved.id)
+      setAdding(false)
+      setNewLocation('')
+    } catch (err) {
+      setError(err.message || 'Could not save that location.')
+    }
+  }
+
+  async function onFiles(event) {
+    const files = [...event.target.files]
+    event.target.value = ''
+    setError('')
+    try {
+      const urls = []
+      for (const file of files) {
+        if (!file.type.startsWith('image/')) continue
+        urls.push(await readImage(file))
+      }
+      setElements((prev) => {
+        const images = prev.filter((el) => el.kind === 'image').length
+        return [
+          ...prev,
+          ...urls.map((url, i) => ({
+            id: uid(),
+            kind: 'image',
+            content: url,
+            x: 58,
+            y: Math.min(8 + (images + i) * 22, 62),
+            rotation: (images + i) % 2 === 0 ? -4 : 4,
+            z_index: 2 + images + i,
+          })),
+        ]
+      })
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  function addText() {
+    const count = elements.filter((el) => el.kind === 'text').length
+    setElements((prev) => [
+      ...prev,
+      {
+        id: uid(),
+        kind: 'text',
+        content: '',
+        x: 8 + (count % 3) * 8,
+        y: 62 - (count % 2) * 8,
+        rotation: 0,
+        z_index: 10 + count,
+      },
+    ])
+  }
+
+  function addSticker(name, x = 70, y = 70) {
+    const count = elements.filter((el) => el.kind === 'sticker').length
+    setElements((prev) => [
+      ...prev,
+      {
+        id: uid(),
+        kind: 'sticker',
+        content: name,
+        x,
+        y,
+        rotation: ((count * 7) % 11) - 5,
+        z_index: 20 + count,
+      },
+    ])
+  }
+
+  async function submit() {
+    const missing = []
+    if (!date) missing.push('date')
+    if (!start) missing.push('start time')
+    if (!end) missing.push('end time')
+    if (!location) missing.push('location')
+    if (!rating) missing.push('rating')
+    if (missing.length) {
+      setError(`Fill in ${missing.join(', ')} before submitting. Photos and notes can be left blank.`)
+      return
+    }
+    if (minutes <= 0) {
+      setError('End time needs to be later than start time.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const kept = elements.filter((el) => el.kind !== 'text' || el.content.trim())
+      await onSubmit({
+        session_date: date,
+        start_time: start,
+        end_time: end,
+        duration_minutes: minutes,
+        location_name: location.name,
+        rating: Number(rating),
+        notes,
+        elements: kept,
+      })
+    } catch (err) {
+      setError(err.message || 'Could not save this entry.')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <div className="ttl" style={{ marginBottom: 16 }}>Log your study session</div>
+      <div className="log-layout">
+        <div className="preview-col">
+          <div className="paper ruled preview">
+            <div className="tape" style={{ top: -12, left: 60, transform: 'rotate(-4deg)' }} />
+            <DiaryPage
+              elements={elements}
+              editable
+              empty="fill in the details and they’ll land on this page"
+              onMove={(id, x, y) => setElements((prev) => prev.map((el) => (el.id === id ? { ...el, x, y } : el)))}
+              onChange={(id, content) => {
+                const target = elements.find((el) => el.id === id)
+                if (target?.kind === 'notes') setNotes(content)
+                setElements((prev) => prev.map((el) => (el.id === id ? { ...el, content } : el)))
+              }}
+              onDelete={(id) => {
+                const target = elements.find((el) => el.id === id)
+                if (target?.kind === 'notes') setNotes('')
+                if (target?.kind === 'date') setDate('')
+                if (target?.kind === 'time') {
+                  setStart('')
+                  setEnd('')
+                }
+                if (target?.kind === 'location') setLocationId('')
+                if (target?.kind === 'rating') setRating('')
+                setElements((prev) => prev.filter((el) => el.id !== id))
+              }}
+              onFront={(id) =>
+                setElements((prev) => {
+                  const max = Math.max(1, ...prev.map((el) => el.z_index || 1))
+                  return prev.map((el) => (el.id === id ? { ...el, z_index: max + 1 } : el))
+                })
+              }
+              onDropSticker={addSticker}
+            />
+          </div>
+          <div className="stamp-row"><span className="dy">ENTRY PREVIEW</span></div>
+          <p className="hint">drag a piece to move it · × removes it</p>
+        </div>
+
+        <div className="form-col">
+          <div className="tabs" style={{ marginBottom: 16 }}>
+            <button type="button" className={`tab ${mode === 'details' ? 'on' : ''}`} onClick={() => setMode('details')}>Details</button>
+            <button type="button" className={`tab ${mode === 'customize' ? 'on' : ''}`} onClick={() => setMode('customize')}>Customize</button>
+          </div>
+
+          {error && <div className="err">{error}</div>}
+
+          {mode === 'details' ? (
+            <>
+              <div className="pair">
+                <div className="fld">
+                  <label htmlFor="date">Date</label>
+                  <input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                </div>
+                <div className="fld">
+                  <label htmlFor="start">Start time</label>
+                  <input id="start" type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+                </div>
+              </div>
+              <div className="fld">
+                <label htmlFor="end">End time</label>
+                <input id="end" type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+                {start && end && minutes > 0 && <div className="t">Duration: {formatDuration(minutes)}</div>}
+              </div>
+              <div className="pair">
+                <div>
+                  <div className="fld">
+                    <label htmlFor="location">Location</label>
+                    <select
+                      id="location"
+                      value={adding ? '__new' : locationId}
+                      onChange={(e) => {
+                        if (e.target.value === '__new') {
+                          setAdding(true)
+                          setLocationId('')
+                        } else {
+                          setAdding(false)
+                          setLocationId(e.target.value)
+                        }
+                      }}
+                    >
+                      <option value="">Select a location</option>
+                      {locations.map((item) => (
+                        <option key={item.id} value={item.id}>{item.name}</option>
+                      ))}
+                      <option value="__new">Add new…</option>
+                    </select>
+                  </div>
+                  {adding && (
+                    <div className="add-loc">
+                      <input
+                        aria-label="New location"
+                        placeholder="New location"
+                        value={newLocation}
+                        onChange={(e) => setNewLocation(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') addLocation()
+                        }}
+                      />
+                      <button type="button" className="btn g" onClick={addLocation}>Add</button>
+                    </div>
+                  )}
+                  <div className="fld">
+                    <label htmlFor="rating">Rating</label>
+                    <select id="rating" value={rating} onChange={(e) => setRating(e.target.value)}>
+                      <option value="">Select a rating</option>
+                      {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+                        <option key={n} value={n}>{n}/10</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <label className="paper upload">
+                  <PhotoIcon />
+                  <span>upload images</span>
+                  <input type="file" accept="image/*" multiple onChange={onFiles} />
+                </label>
+              </div>
+              <div className="fld">
+                <label htmlFor="notes">Notes / thoughts</label>
+                <textarea id="notes" rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} />
+              </div>
+            </>
+          ) : (
+            <>
+              <button type="button" className="btn g" onClick={addText}>Add text box</button>
+              <div className="stk-head">
+                <span className="ttl" style={{ fontSize: 34 }}>Stickers</span>
+              </div>
+              <div className="paper bank">
+                <div className="tape p" style={{ top: -12, left: '46%', transform: 'rotate(2deg)' }} />
+                {STICKERS.map((sticker) => (
+                  <button
+                    type="button"
+                    key={sticker.id}
+                    className="stk"
+                    draggable
+                    aria-label={`${sticker.label} sticker`}
+                    onDragStart={(e) => {
+                      stickerDragged.current = true
+                      e.dataTransfer.setData('text/plain', `sticker:${sticker.id}`)
+                      e.dataTransfer.effectAllowed = 'copy'
+                    }}
+                    onClick={() => {
+                      if (stickerDragged.current) {
+                        stickerDragged.current = false
+                        return
+                      }
+                      addSticker(sticker.id, 18 + (elements.length % 4) * 12, 18)
+                    }}
+                  >
+                    <Sticker name={sticker.id} />
+                  </button>
+                ))}
+              </div>
+              <div className="stk-foot">
+                <span className="hand" style={{ color: '#3b2a14' }}>← drag a sticker onto your page</span>
+                <button type="button" className="btn g" onClick={() => setElements((prev) => prev.filter((el) => el.kind !== 'sticker'))}>
+                  Clear stickers
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+      <div className="submit-row">
+        <button type="button" className="btn" style={{ fontSize: 20, padding: '12px 36px' }} disabled={busy} onClick={submit}>
+          {busy ? 'Saving…' : 'Submit entry'}
+        </button>
+      </div>
+    </>
+  )
+}
