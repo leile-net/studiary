@@ -73,7 +73,6 @@ export default function AnalyticsPage({ sessions }) {
                 {key === 'week' ? 'This week' : key === 'month' ? 'This month' : 'This year'}
               </button>
             ))}
-            <button type="button" className="tab" disabled>All time</button>
           </div>
           <div className="note">
             <div className="tape p" style={{ top: -12, left: 120 }} />
