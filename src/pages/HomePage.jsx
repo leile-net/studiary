@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import DiaryPage from '../components/DiaryPage.jsx'
 import EntryDetail from '../components/EntryDetail.jsx'
+import EntryMenu from '../components/EntryMenu.jsx'
 import SearchBar from '../components/SearchBar.jsx'
 import { Squiggle } from '../components/Icons.jsx'
 import {
@@ -19,7 +20,7 @@ import {
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
-export default function HomePage({ sessions, focusId, onFocus, onLog }) {
+export default function HomePage({ sessions, focusId, revealId, onFocus, onRevealed, onLog, onEdit, onDelete }) {
   const [view, setView] = useState('studiary')
   const [spread, setSpread] = useState(0)
   const [month, setMonth] = useState(() => {
@@ -29,22 +30,31 @@ export default function HomePage({ sessions, focusId, onFocus, onLog }) {
   const [selectedDate, setSelectedDate] = useState('')
   const [expandedId, setExpandedId] = useState(null)
   const [listId, setListId] = useState(null)
+  const [menu, setMenu] = useState(null)
+
+  function openMenu(event, session) {
+    event.preventDefault()
+    event.stopPropagation()
+    setMenu({ x: event.clientX, y: event.clientY, session })
+  }
 
   const ascending = useMemo(() => sortAsc(sessions), [sessions])
   const descending = useMemo(() => sortDesc(sessions), [sessions])
 
   useEffect(() => {
-    if (!focusId) return
-    const index = ascending.findIndex((session) => session.id === focusId)
+    const id = focusId || revealId
+    if (!id) return
+    const index = ascending.findIndex((session) => session.id === id)
     if (index >= 0) setSpread(spreadIndexFor(ascending.length, index))
-    const session = sessions.find((item) => item.id === focusId)
+    const session = sessions.find((item) => item.id === id)
     if (!session) return
     setListId(session.id)
     setSelectedDate(session.session_date)
     setExpandedId(session.id)
     const [y, m] = session.session_date.split('-').map(Number)
     setMonth(new Date(y, m - 1, 1))
-  }, [focusId, ascending, sessions])
+    if (revealId) onRevealed?.()
+  }, [focusId, revealId, ascending, sessions, onRevealed])
 
   function selectFromSearch(session) {
     onFocus(session.id)
@@ -85,9 +95,9 @@ export default function HomePage({ sessions, focusId, onFocus, onLog }) {
           <div className="book">
             <div className="tape" style={{ left: -20, top: -14, transform: 'rotate(-35deg)', width: 70 }} />
             <div className="tape g" style={{ right: -20, top: -14, transform: 'rotate(35deg)', width: 70 }} />
-            <BookPage side="left" session={pages.left} empty="nothing on this page yet" />
+            <BookPage side="left" session={pages.left} empty="nothing on this page yet" onMenu={openMenu} />
             <div className="spine" />
-            <BookPage side="right" session={pages.right} empty={ascending.length ? 'nothing on this page yet' : 'your studiary is waiting for its first entry'} />
+            <BookPage side="right" session={pages.right} empty={ascending.length ? 'nothing on this page yet' : 'your studiary is waiting for its first entry'} onMenu={openMenu} />
             <div className="bookmark" />
           </div>
           <div className="book-nav">
@@ -115,6 +125,7 @@ export default function HomePage({ sessions, focusId, onFocus, onLog }) {
                     key={session.id}
                     className={`paper ruled card ${on ? 'on' : ''}`}
                     onClick={() => setListId(session.id)}
+                    onContextMenu={(event) => openMenu(event, session)}
                   >
                     {on && <div className="tape" style={{ top: -12, left: 30, transform: 'rotate(-4deg)' }} />}
                     <div className="d">{formatSlash(session.session_date)}</div>
@@ -126,7 +137,13 @@ export default function HomePage({ sessions, focusId, onFocus, onLog }) {
               })}
             </div>
             <div className="detail-col">
-              {selectedList && <EntryDetail key={selectedList.id} session={selectedList} />}
+              {selectedList && (
+                <EntryDetail
+                  key={selectedList.id}
+                  session={selectedList}
+                  onContextMenu={(event) => openMenu(event, selectedList)}
+                />
+              )}
             </div>
           </div>
         </>
@@ -153,7 +170,7 @@ export default function HomePage({ sessions, focusId, onFocus, onLog }) {
                 const open = expandedId === session.id
                 return (
                   <div className="session-block" key={session.id}>
-                    <div className="paper card" style={{ cursor: 'default' }}>
+                    <div className="paper card" style={{ cursor: 'default' }} onContextMenu={(event) => openMenu(event, session)}>
                       <div className="d">{formatSlash(session.session_date)}</div>
                       <div className="t">
                         {formatClock(session.start_time)} – {formatClock(session.end_time)} ({formatDuration(session.duration_minutes)})
@@ -168,7 +185,11 @@ export default function HomePage({ sessions, focusId, onFocus, onLog }) {
                     </div>
                     {open && (
                       <div style={{ marginTop: 12 }}>
-                        <EntryDetail key={session.id} session={session} />
+                        <EntryDetail
+                          key={session.id}
+                          session={session}
+                          onContextMenu={(event) => openMenu(event, session)}
+                        />
                       </div>
                     )}
                   </div>
@@ -178,13 +199,22 @@ export default function HomePage({ sessions, focusId, onFocus, onLog }) {
           </div>
         </>
       )}
+      {menu && (
+        <EntryMenu
+          x={menu.x}
+          y={menu.y}
+          onEdit={() => onEdit(menu.session)}
+          onDelete={() => onDelete(menu.session.id)}
+          onClose={() => setMenu(null)}
+        />
+      )}
     </>
   )
 }
 
-function BookPage({ side, session, empty }) {
+function BookPage({ side, session, empty, onMenu }) {
   return (
-    <div className={`book-page ${side}`}>
+    <div className={`book-page ${side}`} onContextMenu={session ? (event) => onMenu(event, session) : undefined}>
       {session ? (
         <DiaryPage elements={session.elements} empty="" edge={side} />
       ) : (

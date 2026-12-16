@@ -12,8 +12,38 @@ const AUTO = {
   notes: { x: 6, y: 54 },
 }
 
+const FIELD_KINDS = new Set(['date', 'time', 'location', 'rating', 'notes'])
+
 function uid() {
   return crypto.randomUUID()
+}
+
+function timeValue(value) {
+  if (!value) return ''
+  const [h = '', m = ''] = value.split(':')
+  if (h === '' || m === '') return ''
+  return `${h.padStart(2, '0')}:${m.padStart(2, '0')}`
+}
+
+function startingLocationId(locations, entry) {
+  if (!entry?.location_name) return ''
+  const found = locations.find((item) => item.name.toLowerCase() === entry.location_name.toLowerCase())
+  return found ? found.id : '__saved'
+}
+
+function seedElements(entry) {
+  const seen = new Set()
+  const next = []
+  for (const el of entry.elements || []) {
+    if (FIELD_KINDS.has(el.kind)) {
+      if (seen.has(el.kind)) continue
+      seen.add(el.kind)
+      next.push({ ...el, id: `auto-${el.kind}` })
+    } else {
+      next.push(el)
+    }
+  }
+  return next
 }
 
 function readImage(file) {
@@ -78,22 +108,30 @@ function syncAuto(prev, specs) {
   return changed ? next : prev
 }
 
-export default function LogPage({ locations, onAddLocation, onSubmit }) {
+export default function LogPage({ locations, onAddLocation, onSubmit, entry = null }) {
   const [mode, setMode] = useState('details')
-  const [date, setDate] = useState('')
-  const [start, setStart] = useState('')
-  const [end, setEnd] = useState('')
-  const [locationId, setLocationId] = useState('')
+  const [date, setDate] = useState(entry?.session_date || '')
+  const [start, setStart] = useState(timeValue(entry?.start_time))
+  const [end, setEnd] = useState(timeValue(entry?.end_time))
+  const [locationId, setLocationId] = useState(() => startingLocationId(locations, entry))
   const [adding, setAdding] = useState(false)
   const [newLocation, setNewLocation] = useState('')
-  const [rating, setRating] = useState('')
-  const [notes, setNotes] = useState('')
-  const [elements, setElements] = useState([])
+  const [rating, setRating] = useState(entry?.rating ? String(entry.rating) : '')
+  const [notes, setNotes] = useState(
+    () => entry?.notes || entry?.elements?.find((el) => el.kind === 'notes')?.content || '',
+  )
+  const [elements, setElements] = useState(() => (entry ? seedElements(entry) : []))
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const stickerDragged = useRef(false)
 
   const location = locations.find((item) => item.id === locationId)
+  const savedLocationName =
+    entry?.location_name &&
+    !locations.some((item) => item.name.toLowerCase() === entry.location_name.toLowerCase())
+      ? entry.location_name
+      : ''
+  const locationName = location?.name || (locationId === '__saved' ? savedLocationName : '')
   const minutes = durationMinutes(start, end)
 
   useEffect(() => {
@@ -101,12 +139,12 @@ export default function LogPage({ locations, onAddLocation, onSubmit }) {
       syncAuto(prev, [
         { kind: 'date', content: date ? `date: ${formatLong(date)}` : '' },
         { kind: 'time', content: start && end && minutes > 0 ? timeRange(start, end, minutes) : '' },
-        { kind: 'location', content: location ? `📍${location.name}` : '' },
+        { kind: 'location', content: locationName ? `📍${locationName}` : '' },
         { kind: 'rating', content: rating ? `rating: ${rating}/10` : '' },
         { kind: 'notes', content: notes },
       ]),
     )
-  }, [date, start, end, minutes, location, rating, notes])
+  }, [date, start, end, minutes, locationName, rating, notes])
 
   async function addLocation() {
     const name = newLocation.trim()
@@ -189,7 +227,7 @@ export default function LogPage({ locations, onAddLocation, onSubmit }) {
     if (!date) missing.push('date')
     if (!start) missing.push('start time')
     if (!end) missing.push('end time')
-    if (!location) missing.push('location')
+    if (!locationName) missing.push('location')
     if (!rating) missing.push('rating')
     if (missing.length) {
       setError(`Fill in ${missing.join(', ')} before submitting. Photos and notes can be left blank.`)
@@ -208,7 +246,7 @@ export default function LogPage({ locations, onAddLocation, onSubmit }) {
         start_time: start,
         end_time: end,
         duration_minutes: minutes,
-        location_name: location.name,
+        location_name: locationName,
         rating: Number(rating),
         notes,
         elements: kept,
@@ -221,7 +259,7 @@ export default function LogPage({ locations, onAddLocation, onSubmit }) {
 
   return (
     <>
-      <div className="ttl" style={{ marginBottom: 16 }}>Log your study session</div>
+      <div className="ttl" style={{ marginBottom: 16 }}>{entry ? 'Edit your study session' : 'Log your study session'}</div>
       <div className="log-layout">
         <div className="preview-col">
           <div className="paper ruled preview">
@@ -304,6 +342,7 @@ export default function LogPage({ locations, onAddLocation, onSubmit }) {
                       }}
                     >
                       <option value="">Select a location</option>
+                      {savedLocationName && <option value="__saved">{savedLocationName}</option>}
                       {locations.map((item) => (
                         <option key={item.id} value={item.id}>{item.name}</option>
                       ))}
@@ -389,7 +428,7 @@ export default function LogPage({ locations, onAddLocation, onSubmit }) {
       </div>
       <div className="submit-row">
         <button type="button" className="btn" style={{ fontSize: 20, padding: '12px 36px' }} disabled={busy} onClick={submit}>
-          {busy ? 'Saving…' : 'Submit entry'}
+          {busy ? 'Saving…' : entry ? 'Update entry' : 'Submit entry'}
         </button>
       </div>
     </>

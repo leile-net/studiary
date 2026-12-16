@@ -15,6 +15,8 @@ export default function App() {
   const [schemaMissing, setSchemaMissing] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [focusId, setFocusId] = useState(null)
+  const [revealId, setRevealId] = useState(null)
+  const [editing, setEditing] = useState(null)
 
   useEffect(() => {
     let alive = true
@@ -42,6 +44,8 @@ export default function App() {
       alive = false
     }
   }, [])
+
+  const clearReveal = useCallback(() => setRevealId(null), [])
 
   const refresh = useCallback(async () => {
     const [loc, ses, els] = await Promise.all([
@@ -93,6 +97,19 @@ export default function App() {
     return data
   }
 
+  function elementRows(sessionId, elements) {
+    return elements.map((el) => ({
+      session_id: sessionId,
+      user_id: user.id,
+      kind: el.kind,
+      content: el.content || '',
+      x: el.x,
+      y: el.y,
+      rotation: el.rotation || 0,
+      z_index: el.z_index || 1,
+    }))
+  }
+
   async function createSession(payload) {
     const { elements, ...fields } = payload
     const { data, error } = await supabase
@@ -102,29 +119,55 @@ export default function App() {
       .single()
     if (error) throw error
     if (elements.length) {
-      const rows = elements.map((el) => ({
-        session_id: data.id,
-        user_id: user.id,
-        kind: el.kind,
-        content: el.content || '',
-        x: el.x,
-        y: el.y,
-        rotation: el.rotation || 0,
-        z_index: el.z_index || 1,
-      }))
-      const saved = await supabase.from('entry_elements').insert(rows)
+      const saved = await supabase.from('entry_elements').insert(elementRows(data.id, elements))
       if (saved.error) throw saved.error
     }
     await refresh()
+    setEditing(null)
     setFocusId(null)
     setRoute('home')
+  }
+
+  async function updateSession(id, payload) {
+    const { elements, ...fields } = payload
+    const { error } = await supabase.from('sessions').update(fields).eq('id', id)
+    if (error) throw error
+    const removed = await supabase.from('entry_elements').delete().eq('session_id', id)
+    if (removed.error) throw removed.error
+    if (elements.length) {
+      const saved = await supabase.from('entry_elements').insert(elementRows(id, elements))
+      if (saved.error) throw saved.error
+    }
+    await refresh()
+    setEditing(null)
+    setFocusId(null)
+    setRevealId(id)
+    setRoute('home')
+  }
+
+  async function deleteSession(id) {
+    const { error } = await supabase.from('sessions').delete().eq('id', id)
+    if (error) {
+      setLoadError(error.message)
+      return
+    }
+    setFocusId((current) => (current === id ? null : current))
+    setRevealId((current) => (current === id ? null : current))
+    setEditing((current) => (current?.id === id ? null : current))
+    await refresh()
   }
 
   if (!ready) return <div className="splash">opening your studiary…</div>
   if (!user) return <AuthPage schemaMissing={schemaMissing} />
 
   return (
-    <Shell onHome={() => setRoute('home')} onAnalytics={() => setRoute('analytics')}>
+    <Shell
+      onHome={() => {
+        setEditing(null)
+        setRoute('home')
+      }}
+      onAnalytics={() => setRoute('analytics')}
+    >
       {schemaMissing && (
         <div className="banner">
           Run <code>supabase/schema.sql</code> in the Supabase SQL editor so sessions, locations, and diary pages can be saved.
@@ -135,12 +178,28 @@ export default function App() {
         <HomePage
           sessions={sessions}
           focusId={focusId}
+          revealId={revealId}
           onFocus={setFocusId}
-          onLog={() => setRoute('log')}
+          onRevealed={clearReveal}
+          onLog={() => {
+            setEditing(null)
+            setRoute('log')
+          }}
+          onEdit={(session) => {
+            setEditing(session)
+            setRoute('log')
+          }}
+          onDelete={deleteSession}
         />
       )}
       {route === 'log' && (
-        <LogPage locations={locations} onAddLocation={addLocation} onSubmit={createSession} />
+        <LogPage
+          key={editing?.id || 'new'}
+          locations={locations}
+          entry={editing}
+          onAddLocation={addLocation}
+          onSubmit={editing ? (payload) => updateSession(editing.id, payload) : createSession}
+        />
       )}
       {route === 'analytics' && <AnalyticsPage sessions={sessions} />}
     </Shell>
