@@ -14,7 +14,19 @@ export default function AnalyticsPage({ sessions }) {
   const stats = useMemo(() => statsFor(ranged), [ranged])
   const series = useMemo(() => chartSeries(sessions, anchor, mode, metric), [sessions, anchor, mode, metric])
   const max = metric === 'rating' ? 10 : niceMax(Math.max(0, ...series.map((bar) => bar.value)))
-  const ticks = metric === 'rating' ? [2, 4, 6, 8, 10] : tickMarks(max)
+  const ticks = metric === 'rating' ? [0, 2, 4, 6, 8, 10] : tickMarks(max)
+  const [tip, setTip] = useState(null)
+
+  function showTip(event, bar) {
+    const text = metric === 'time' ? formatDuration(bar.minutes) : ratingLabel(bar.rating)
+    setTip({
+      text,
+      x: event.clientX,
+      y: event.clientY,
+      flip: event.clientX > window.innerWidth - 150,
+      below: event.clientY < 64,
+    })
+  }
 
   return (
     <>
@@ -25,7 +37,6 @@ export default function AnalyticsPage({ sessions }) {
             <button type="button" className={`tab ${metric === 'time' ? 'on' : ''}`} onClick={() => setMetric('time')}>Time studied</button>
             <button type="button" className={`tab ${metric === 'rating' ? 'on' : ''}`} onClick={() => setMetric('rating')}>Rating</button>
           </div>
-          <div className="t chart-label">{metric === 'time' ? 'Hours' : 'Rating'}</div>
           <div className="period-row">
             <button type="button" className="btn g" aria-label="Previous period" onClick={() => setAnchor((current) => shiftPeriod(current, mode, -1))}>←</button>
             <div className="hand">{periodLabel(anchor, mode)}</div>
@@ -34,21 +45,35 @@ export default function AnalyticsPage({ sessions }) {
           <div className="paper graph chart">
             <div className="tape" style={{ top: -12, left: '42%' }} />
             <div className="chart-inner">
-              <div className="plot">
-                {ticks.map((tick) => (
-                  <div key={tick} className="tick" style={{ bottom: `${(tick / max) * 100}%` }}>
-                    <span>{metric === 'time' ? hourLabel(tick) : tick}</span>
-                  </div>
-                ))}
-                {series.map((bar, index) => (
-                  <div className="bar-col" key={`${bar.label}-${index}`}>
-                    <div
-                      className={`bar ${index % 2 ? 'b' : 'a'}`}
-                      style={{ height: `${max ? (bar.value / max) * 100 : 0}%` }}
-                      title={metric === 'time' ? formatDuration(bar.minutes) : bar.rating ? bar.rating.toFixed(1) : '0'}
-                    />
-                  </div>
-                ))}
+              <div className="axis-cap">{metric === 'time' ? 'Hours' : 'Rating'}</div>
+              <div className="plot-row">
+                <div className="y-axis" aria-hidden="true">
+                  {ticks.map((tick) => (
+                    <span key={tick} className="y-label" style={{ bottom: `${max ? (tick / max) * 100 : 0}%` }}>
+                      {metric === 'time' ? hourLabel(tick) : tick}
+                    </span>
+                  ))}
+                </div>
+                <div className="plot">
+                  {ticks.map((tick) => (
+                    tick > 0 && <div key={tick} className="tick" style={{ bottom: `${(tick / max) * 100}%` }} />
+                  ))}
+                  {series.map((bar, index) => {
+                    const text = metric === 'time' ? formatDuration(bar.minutes) : ratingLabel(bar.rating)
+                    return (
+                      <div className="bar-col" key={`${bar.label}-${index}`}>
+                        <div
+                          className={`bar ${index % 2 ? 'b' : 'a'}`}
+                          style={{ height: `${max ? (bar.value / max) * 100 : 0}%` }}
+                          role="img"
+                          aria-label={`${bar.label}, ${text}`}
+                          onMouseMove={bar.value > 0 ? (event) => showTip(event, bar) : undefined}
+                          onMouseLeave={bar.value > 0 ? () => setTip(null) : undefined}
+                        />
+                      </div>
+                    )
+                  })}
+                </div>
               </div>
               <div className="label-row">
                 {series.map((bar, index) => (
@@ -56,6 +81,11 @@ export default function AnalyticsPage({ sessions }) {
                 ))}
               </div>
             </div>
+            {tip && (
+              <div className={`bar-tip${tip.flip ? ' flip' : ''}${tip.below ? ' below' : ''}`} style={{ left: tip.x, top: tip.y }}>
+                {tip.text}
+              </div>
+            )}
           </div>
         </div>
         <div style={{ flex: 1, minWidth: 260 }}>
@@ -95,10 +125,17 @@ function Stat({ k, v }) {
   )
 }
 
+function ratingLabel(rating) {
+  if (!rating) return '0/10'
+  const n = Math.round(rating * 10) / 10
+  return Number.isInteger(n) ? `${n}/10` : `${n.toFixed(1)}/10`
+}
+
 function hourLabel(hours) {
-  if (hours < 1) return formatDuration(hours * 60)
-  if (Number.isInteger(hours)) return `${hours} hr`
-  return formatDuration(Math.round(hours * 60))
+  if (!hours) return '0'
+  const rounded = Math.round(hours * 10) / 10
+  const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
+  return `${text} hr`
 }
 
 function niceMax(value) {
@@ -112,7 +149,7 @@ function niceMax(value) {
 
 function tickMarks(max) {
   const step = max <= 5 ? 1 : max / 4
-  const ticks = []
+  const ticks = [0]
   for (let n = step; n < max - step / 5; n += step) ticks.push(Math.round(n * 100) / 100)
   ticks.push(max)
   return ticks
