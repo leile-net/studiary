@@ -128,6 +128,12 @@ button:disabled { cursor: default; }
   border-radius: 6px;
 }
 .menu button:hover { background: #f6d7a4; }
+.menu.ctx {
+  position: fixed;
+  top: auto;
+  right: auto;
+  z-index: 80;
+}
 
 .w { padding: 28px 48px 48px; max-width: 1240px; margin: 0 auto; }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 14px; }

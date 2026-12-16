@@ -3,14 +3,14 @@ import { formatClock, formatDuration, formatSlash } from '../lib/format.js'
 import InkScroll from './InkScroll.jsx'
 import { PinIcon } from './Icons.jsx'
 
-export default function EntryDetail({ session }) {
+export default function EntryDetail({ session, onContextMenu }) {
   const images = (session.elements || []).filter((el) => el.kind === 'image')
   const [index, setIndex] = useState(0)
   const photo = images.length ? images[index % images.length] : null
   const notes = session.notes || (session.elements || []).find((el) => el.kind === 'notes')?.content || ''
 
   return (
-    <div className="paper ruled detail">
+    <div className="paper ruled detail" onContextMenu={onContextMenu}>
       <div className="tape g" style={{ top: -12, left: '42%' }} />
       <InkScroll className="detail-scroll">
         <div className="detail-body">
