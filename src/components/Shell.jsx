@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { PersonIcon } from './Icons.jsx'
 
-export default function Shell({ onHome, onAnalytics, children }) {
+export default function Shell({ onHome, onAnalytics, onLogout, children }) {
   const [open, setOpen] = useState(false)
   const wrap = useRef(null)
 
@@ -33,6 +33,15 @@ export default function Shell({ onHome, onAnalytics, children }) {
                 }}
               >
                 View analytics
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false)
+                  onLogout()
+                }}
+              >
+                Log out
               </button>
             </div>
           )}

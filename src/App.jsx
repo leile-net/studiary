@@ -167,6 +167,17 @@ export default function App() {
         setRoute('home')
       }}
       onAnalytics={() => setRoute('analytics')}
+      onLogout={async () => {
+        const { error } = await supabase.auth.signOut()
+        if (error) {
+          setLoadError(error.message)
+          return
+        }
+        setEditing(null)
+        setFocusId(null)
+        setRevealId(null)
+        setRoute('home')
+      }}
     >
       {schemaMissing && (
         <div className="banner">
