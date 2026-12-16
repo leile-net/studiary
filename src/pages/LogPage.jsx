@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import DiaryPage from '../components/DiaryPage.jsx'
+import FitTextarea from '../components/FitTextarea.jsx'
 import { PhotoIcon, STICKERS, Sticker } from '../components/Icons.jsx'
 import { durationMinutes, formatDuration, formatLong, timeRange } from '../lib/format.js'
 
@@ -341,7 +342,7 @@ export default function LogPage({ locations, onAddLocation, onSubmit }) {
               </div>
               <div className="fld">
                 <label htmlFor="notes">Notes / thoughts</label>
-                <textarea id="notes" rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} />
+                <FitTextarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
               </div>
             </>
           ) : (

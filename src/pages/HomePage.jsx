@@ -186,7 +186,7 @@ function BookPage({ side, session, empty }) {
   return (
     <div className={`book-page ${side}`}>
       {session ? (
-        <DiaryPage elements={session.elements} empty="" />
+        <DiaryPage elements={session.elements} empty="" edge={side} />
       ) : (
         <div className="blank-page">{empty}</div>
       )}
