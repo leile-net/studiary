@@ -140,6 +140,16 @@ export function PhotoIcon() {
   )
 }
 
+export function CameraIcon() {
+  return (
+    <svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M9 7.2 10.2 5h3.6L15 7.2H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9.2a2 2 0 0 1 2-2h4z" fill="none" stroke="#825623" strokeWidth="1.6" strokeLinejoin="round" />
+      <circle cx="12" cy="13" r="3.3" fill="none" stroke="#825623" strokeWidth="1.6" />
+      <circle cx="12" cy="13" r="1.4" fill="#F2901F" />
+    </svg>
+  )
+}
+
 export function Squiggle() {
   return (
     <svg className="squiggle" width="180" height="18" viewBox="0 0 180 18" aria-hidden="true">

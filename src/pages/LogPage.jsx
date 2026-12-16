@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import DiaryPage from '../components/DiaryPage.jsx'
 import FitTextarea from '../components/FitTextarea.jsx'
-import { PhotoIcon, STICKERS, Sticker } from '../components/Icons.jsx'
+import { CameraIcon, PhotoIcon, STICKERS, Sticker } from '../components/Icons.jsx'
 import { durationMinutes, formatDuration, formatLong, timeRange } from '../lib/format.js'
 
 const AUTO = {
@@ -123,7 +123,10 @@ export default function LogPage({ locations, onAddLocation, onSubmit, entry = nu
   const [elements, setElements] = useState(() => (entry ? seedElements(entry) : []))
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [photoOpen, setPhotoOpen] = useState(false)
   const stickerDragged = useRef(false)
+  const photoDialog = useRef(null)
+  const pastedImage = useRef(false)
 
   const location = locations.find((item) => item.id === locationId)
   const savedLocationName =
@@ -160,35 +163,127 @@ export default function LogPage({ locations, onAddLocation, onSubmit, entry = nu
     }
   }
 
+  async function addImageFiles(files) {
+    setError('')
+    const urls = []
+    for (const file of files) {
+      if (!file?.type?.startsWith('image/')) continue
+      urls.push(await readImage(file))
+    }
+    if (!urls.length) {
+      setError('That didn’t include a photo.')
+      return false
+    }
+    setElements((prev) => {
+      const images = prev.filter((el) => el.kind === 'image').length
+      return [
+        ...prev,
+        ...urls.map((url, i) => ({
+          id: uid(),
+          kind: 'image',
+          content: url,
+          x: 58,
+          y: Math.min(8 + (images + i) * 22, 62),
+          rotation: (images + i) % 2 === 0 ? -4 : 4,
+          z_index: 2 + images + i,
+        })),
+      ]
+    })
+    return true
+  }
+
   async function onFiles(event) {
     const files = [...event.target.files]
     event.target.value = ''
-    setError('')
+    if (!files.length) return
     try {
-      const urls = []
-      for (const file of files) {
-        if (!file.type.startsWith('image/')) continue
-        urls.push(await readImage(file))
-      }
-      setElements((prev) => {
-        const images = prev.filter((el) => el.kind === 'image').length
-        return [
-          ...prev,
-          ...urls.map((url, i) => ({
-            id: uid(),
-            kind: 'image',
-            content: url,
-            x: 58,
-            y: Math.min(8 + (images + i) * 22, 62),
-            rotation: (images + i) % 2 === 0 ? -4 : 4,
-            z_index: 2 + images + i,
-          })),
-        ]
-      })
+      const added = await addImageFiles(files)
+      if (added) setPhotoOpen(false)
     } catch (err) {
       setError(err.message)
     }
   }
+
+  useEffect(() => {
+    if (!photoOpen) return undefined
+    photoDialog.current?.focus()
+
+    function imageFiles(data) {
+      const fromItems = [...(data?.items || [])]
+        .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+        .map((item) => item.getAsFile())
+        .filter(Boolean)
+      if (fromItems.length) return fromItems
+      return [...(data?.files || [])].filter((file) => file.type.startsWith('image/'))
+    }
+
+    async function place(files) {
+      try {
+        const added = await addImageFiles(files)
+        if (added) setPhotoOpen(false)
+      } catch (err) {
+        setError(err.message)
+      }
+    }
+
+    async function readClipboard() {
+      if (!navigator.clipboard?.read) {
+        setError('Could not read a pasted photo. Use upload photos instead.')
+        return
+      }
+      try {
+        const items = await navigator.clipboard.read()
+        const files = []
+        for (const item of items) {
+          const type = item.types.find((entry) => entry.startsWith('image/'))
+          if (!type) continue
+          const blob = await item.getType(type)
+          files.push(new File([blob], 'pasted-photo', { type }))
+        }
+        if (!files.length) {
+          setError('That didn’t include a photo.')
+          return
+        }
+        await place(files)
+      } catch (err) {
+        setError(
+          err?.name === 'NotAllowedError'
+            ? 'Allow clipboard access to paste with control + V, or use upload photos.'
+            : err?.message || 'Could not read a pasted photo.',
+        )
+      }
+    }
+
+    let clipboardTimer = 0
+    function onKey(event) {
+      if (event.key === 'Escape') {
+        setPhotoOpen(false)
+        return
+      }
+      if (event.key.toLowerCase() !== 'v' || !event.ctrlKey || event.metaKey || event.altKey) return
+      pastedImage.current = false
+      window.clearTimeout(clipboardTimer)
+      clipboardTimer = window.setTimeout(() => {
+        if (!pastedImage.current) readClipboard()
+      }, 80)
+    }
+
+    function onPaste(event) {
+      const files = imageFiles(event.clipboardData)
+      if (!files.length) return
+      pastedImage.current = true
+      event.preventDefault()
+      place(files)
+    }
+
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('paste', onPaste)
+    return () => {
+      window.clearTimeout(clipboardTimer)
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('paste', onPaste)
+    }
+  }, [photoOpen])
 
   function addText() {
     const count = elements.filter((el) => el.kind === 'text').length
@@ -373,11 +468,17 @@ export default function LogPage({ locations, onAddLocation, onSubmit, entry = nu
                     </select>
                   </div>
                 </div>
-                <label className="paper upload">
+                <button
+                  type="button"
+                  className="paper upload"
+                  onClick={() => {
+                    setError('')
+                    setPhotoOpen(true)
+                  }}
+                >
                   <PhotoIcon />
-                  <span>upload images</span>
-                  <input type="file" accept="image/*" multiple onChange={onFiles} />
-                </label>
+                  <span>add images</span>
+                </button>
               </div>
               <div className="fld">
                 <label htmlFor="notes">Notes / thoughts</label>
@@ -426,6 +527,28 @@ export default function LogPage({ locations, onAddLocation, onSubmit, entry = nu
           )}
         </div>
       </div>
+      {photoOpen && (
+        <div className="photo-back" onMouseDown={() => setPhotoOpen(false)}>
+          <div
+            className="paper photo-pop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Add images"
+            tabIndex={-1}
+            ref={photoDialog}
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <button type="button" className="x" aria-label="Close" onClick={() => setPhotoOpen(false)}>×</button>
+            <label className="photo-rect">
+              <CameraIcon />
+              <span>upload photos</span>
+              <input type="file" accept="image/*" multiple onChange={onFiles} />
+            </label>
+            <p className="hand photo-cap">or paste in a photo with control + V</p>
+            {error && <div className="err" style={{ marginTop: 14, marginBottom: 0 }}>{error}</div>}
+          </div>
+        </div>
+      )}
       <div className="submit-row">
         <button type="button" className="btn" style={{ fontSize: 20, padding: '12px 36px' }} disabled={busy} onClick={submit}>
           {busy ? 'Saving…' : entry ? 'Update entry' : 'Submit entry'}
