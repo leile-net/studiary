@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import DiaryPage from '../components/DiaryPage.jsx'
+import { DateField, MenuField, TimeField } from '../components/FieldPickers.jsx'
 import FitTextarea from '../components/FitTextarea.jsx'
 import { CameraIcon, PhotoIcon, STICKERS, Sticker } from '../components/Icons.jsx'
 import { durationMinutes, formatDuration, formatLong, timeRange } from '../lib/format.js'
@@ -404,68 +405,20 @@ export default function LogPage({ locations, onAddLocation, onSubmit, entry = nu
 
           {mode === 'details' ? (
             <>
-              <div className="pair">
-                <div className="fld">
-                  <label htmlFor="date">Date</label>
-                  <input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-                </div>
-                <div className="fld">
-                  <label htmlFor="start">Start time</label>
-                  <input id="start" type="time" value={start} onChange={(e) => setStart(e.target.value)} />
-                </div>
-              </div>
-              <div className="fld">
-                <label htmlFor="end">End time</label>
-                <input id="end" type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
-                {start && end && minutes > 0 && <div className="t">Duration: {formatDuration(minutes)}</div>}
-              </div>
-              <div className="pair">
-                <div>
+              <div className="details-head">
+                <div className="details-times">
                   <div className="fld">
-                    <label htmlFor="location">Location</label>
-                    <select
-                      id="location"
-                      value={adding ? '__new' : locationId}
-                      onChange={(e) => {
-                        if (e.target.value === '__new') {
-                          setAdding(true)
-                          setLocationId('')
-                        } else {
-                          setAdding(false)
-                          setLocationId(e.target.value)
-                        }
-                      }}
-                    >
-                      <option value="">Select a location</option>
-                      {savedLocationName && <option value="__saved">{savedLocationName}</option>}
-                      {locations.map((item) => (
-                        <option key={item.id} value={item.id}>{item.name}</option>
-                      ))}
-                      <option value="__new">Add new…</option>
-                    </select>
+                    <label htmlFor="date">Date</label>
+                    <DateField id="date" value={date} onChange={setDate} />
                   </div>
-                  {adding && (
-                    <div className="add-loc">
-                      <input
-                        aria-label="New location"
-                        placeholder="New location"
-                        value={newLocation}
-                        onChange={(e) => setNewLocation(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') addLocation()
-                        }}
-                      />
-                      <button type="button" className="btn g" onClick={addLocation}>Add</button>
-                    </div>
-                  )}
                   <div className="fld">
-                    <label htmlFor="rating">Rating</label>
-                    <select id="rating" value={rating} onChange={(e) => setRating(e.target.value)}>
-                      <option value="">Select a rating</option>
-                      {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-                        <option key={n} value={n}>{n}/10</option>
-                      ))}
-                    </select>
+                    <label htmlFor="start">Start time</label>
+                    <TimeField id="start" value={start} onChange={setStart} />
+                  </div>
+                  <div className="fld">
+                    <label htmlFor="end">End time</label>
+                    <TimeField id="end" value={end} onChange={setEnd} />
+                    {start && end && minutes > 0 && <div className="t">Duration: {formatDuration(minutes)}</div>}
                   </div>
                 </div>
                 <button
@@ -479,6 +432,55 @@ export default function LogPage({ locations, onAddLocation, onSubmit, entry = nu
                   <PhotoIcon />
                   <span>add images</span>
                 </button>
+              </div>
+              <div className="fld">
+                <label htmlFor="location">Location</label>
+                <MenuField
+                  id="location"
+                  value={adding ? '__new' : locationId}
+                  placeholder="Select a location"
+                  onChange={(next) => {
+                    if (next === '__new') {
+                      setAdding(true)
+                      setLocationId('')
+                    } else {
+                      setAdding(false)
+                      setLocationId(next)
+                    }
+                  }}
+                  options={[
+                    ...(savedLocationName ? [{ value: '__saved', label: savedLocationName }] : []),
+                    ...locations.map((item) => ({ value: item.id, label: item.name })),
+                    { value: '__new', label: 'Add new…', accent: true },
+                  ]}
+                />
+              </div>
+              {adding && (
+                <div className="add-loc">
+                  <input
+                    aria-label="New location"
+                    placeholder="New location"
+                    value={newLocation}
+                    onChange={(e) => setNewLocation(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') addLocation()
+                    }}
+                  />
+                  <button type="button" className="btn g" onClick={addLocation}>Add</button>
+                </div>
+              )}
+              <div className="fld">
+                <label htmlFor="rating">Rating</label>
+                <MenuField
+                  id="rating"
+                  value={rating}
+                  placeholder="Select a rating"
+                  onChange={setRating}
+                  options={Array.from({ length: 10 }, (_, i) => {
+                    const n = String(i + 1)
+                    return { value: n, label: `${n}/10` }
+                  })}
+                />
               </div>
               <div className="fld">
                 <label htmlFor="notes">Notes / thoughts</label>
