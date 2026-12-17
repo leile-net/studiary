@@ -404,68 +404,20 @@ export default function LogPage({ locations, onAddLocation, onSubmit, entry = nu
 
           {mode === 'details' ? (
             <>
-              <div className="pair">
-                <div className="fld">
-                  <label htmlFor="date">Date</label>
-                  <input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-                </div>
-                <div className="fld">
-                  <label htmlFor="start">Start time</label>
-                  <input id="start" type="time" value={start} onChange={(e) => setStart(e.target.value)} />
-                </div>
-              </div>
-              <div className="fld">
-                <label htmlFor="end">End time</label>
-                <input id="end" type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
-                {start && end && minutes > 0 && <div className="t">Duration: {formatDuration(minutes)}</div>}
-              </div>
-              <div className="pair">
-                <div>
+              <div className="details-head">
+                <div className="details-times">
                   <div className="fld">
-                    <label htmlFor="location">Location</label>
-                    <select
-                      id="location"
-                      value={adding ? '__new' : locationId}
-                      onChange={(e) => {
-                        if (e.target.value === '__new') {
-                          setAdding(true)
-                          setLocationId('')
-                        } else {
-                          setAdding(false)
-                          setLocationId(e.target.value)
-                        }
-                      }}
-                    >
-                      <option value="">Select a location</option>
-                      {savedLocationName && <option value="__saved">{savedLocationName}</option>}
-                      {locations.map((item) => (
-                        <option key={item.id} value={item.id}>{item.name}</option>
-                      ))}
-                      <option value="__new">Add new…</option>
-                    </select>
+                    <label htmlFor="date">Date</label>
+                    <input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
                   </div>
-                  {adding && (
-                    <div className="add-loc">
-                      <input
-                        aria-label="New location"
-                        placeholder="New location"
-                        value={newLocation}
-                        onChange={(e) => setNewLocation(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') addLocation()
-                        }}
-                      />
-                      <button type="button" className="btn g" onClick={addLocation}>Add</button>
-                    </div>
-                  )}
                   <div className="fld">
-                    <label htmlFor="rating">Rating</label>
-                    <select id="rating" value={rating} onChange={(e) => setRating(e.target.value)}>
-                      <option value="">Select a rating</option>
-                      {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-                        <option key={n} value={n}>{n}/10</option>
-                      ))}
-                    </select>
+                    <label htmlFor="start">Start time</label>
+                    <input id="start" type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+                  </div>
+                  <div className="fld">
+                    <label htmlFor="end">End time</label>
+                    <input id="end" type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+                    {start && end && minutes > 0 && <div className="t">Duration: {formatDuration(minutes)}</div>}
                   </div>
                 </div>
                 <button
@@ -479,6 +431,52 @@ export default function LogPage({ locations, onAddLocation, onSubmit, entry = nu
                   <PhotoIcon />
                   <span>add images</span>
                 </button>
+              </div>
+              <div className="fld">
+                <label htmlFor="location">Location</label>
+                <select
+                  id="location"
+                  value={adding ? '__new' : locationId}
+                  onChange={(e) => {
+                    if (e.target.value === '__new') {
+                      setAdding(true)
+                      setLocationId('')
+                    } else {
+                      setAdding(false)
+                      setLocationId(e.target.value)
+                    }
+                  }}
+                >
+                  <option value="">Select a location</option>
+                  {savedLocationName && <option value="__saved">{savedLocationName}</option>}
+                  {locations.map((item) => (
+                    <option key={item.id} value={item.id}>{item.name}</option>
+                  ))}
+                  <option value="__new">Add new…</option>
+                </select>
+              </div>
+              {adding && (
+                <div className="add-loc">
+                  <input
+                    aria-label="New location"
+                    placeholder="New location"
+                    value={newLocation}
+                    onChange={(e) => setNewLocation(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') addLocation()
+                    }}
+                  />
+                  <button type="button" className="btn g" onClick={addLocation}>Add</button>
+                </div>
+              )}
+              <div className="fld">
+                <label htmlFor="rating">Rating</label>
+                <select id="rating" value={rating} onChange={(e) => setRating(e.target.value)}>
+                  <option value="">Select a rating</option>
+                  {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+                    <option key={n} value={n}>{n}/10</option>
+                  ))}
+                </select>
               </div>
               <div className="fld">
                 <label htmlFor="notes">Notes / thoughts</label>
