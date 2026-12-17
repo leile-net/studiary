@@ -516,6 +516,155 @@ button:disabled { cursor: default; }
   overflow: hidden;
   overflow-wrap: anywhere;
 }
+.pick { position: relative; }
+.pick-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  background: var(--cream);
+  border: 2px solid var(--brown);
+  border-radius: 4px 12px 4px 12px;
+  padding: 10px 12px;
+  font-size: 16px;
+  line-height: 1.2;
+}
+.pick-btn > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pick-btn:hover,
+.pick-btn.open { background: #fff8ea; }
+.pick-btn.open { box-shadow: 3px 3px 0 var(--brown); }
+.pick-empty { color: #82562399; }
+.pick-caret { flex: none; transition: transform 120ms ease; }
+.pick-btn.open .pick-caret { transform: rotate(180deg); }
+.pick-pop {
+  position: absolute;
+  z-index: 30;
+  visibility: hidden;
+  background: var(--cream);
+  border: 2px solid var(--brown);
+  border-radius: 8px 18px 8px 18px;
+  box-shadow: 4px 4px 0 #82562355;
+}
+.pick-pop.placed { visibility: visible; }
+.pick-pop.down { top: calc(100% + 6px); }
+.pick-pop.up { bottom: calc(100% + 6px); }
+.pick-pop.align-start { left: 0; }
+.pick-pop.align-end { right: 0; left: auto; }
+.date-pop {
+  width: 292px;
+  padding: 14px 10px 10px;
+  background:
+    linear-gradient(#778d7838 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(90deg, #778d7838 1px, transparent 1px) 0 0 / 22px 22px,
+    var(--cream);
+}
+.date-pop .cal-head { margin-bottom: 4px; }
+.date-pop .cal-head .hand { font-size: 26px; color: #5c3a12; }
+.date-pop .cal-head .btn {
+  min-height: 32px;
+  padding: 2px 10px;
+  font-size: 16px;
+  box-shadow: 2px 2px 0 #82562388;
+}
+.date-pop .dow { font-size: 12px; padding: 2px 0; }
+.date-pop .day {
+  height: 34px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  line-height: 1;
+  border-radius: 4px 10px 4px 10px;
+}
+.date-pop .day:hover { background: #f6d7a4; }
+.date-pop .day.on,
+.date-pop .day.on:hover { background: var(--peach); border-color: var(--brown); }
+.date-pop .day.today:not(.on) { box-shadow: inset 0 -3px 0 var(--orange); }
+.date-pop,
+.time-pop { max-width: calc(100vw - 32px); }
+.time-pop { width: 292px; padding: 10px; }
+.time-pop .dow { padding: 0 0 4px; }
+.time-now {
+  text-align: center;
+  font-size: 28px;
+  color: #5c3a12;
+  margin: 0 0 6px;
+}
+.time-now.empty { color: #82562399; }
+.time-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.time-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.time-chip {
+  min-height: 32px;
+  padding: 4px 0;
+  white-space: nowrap;
+  border: 2px solid transparent;
+  border-radius: 4px 10px 4px 10px;
+  background: #fff8ea;
+  color: var(--ink);
+  font-size: 14px;
+}
+.time-chip:hover { background: #f6d7a4; }
+.time-chip.on,
+.time-chip.on:hover {
+  background: var(--peach);
+  border-color: var(--brown);
+  color: var(--deep);
+}
+.ampm { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.ampm .time-chip.on,
+.ampm .time-chip.on:hover {
+  background: var(--brown);
+  border-color: var(--brown);
+  color: var(--cream);
+}
+.menu-pop {
+  width: 100%;
+  max-height: 240px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--orange) #f6e2c4;
+}
+.menu-pop::-webkit-scrollbar { width: 10px; }
+.menu-pop::-webkit-scrollbar-thumb {
+  background: var(--orange);
+  border: 2px solid var(--brown);
+  border-radius: 8px;
+}
+.menu-opt {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 2px solid transparent;
+  border-radius: 4px 10px 4px 10px;
+  padding: 8px 10px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-opt:hover { background: #f6d7a4; }
+.menu-opt.on,
+.menu-opt.on:hover {
+  background: var(--peach);
+  border-color: var(--brown);
+  color: var(--deep);
+}
+.menu-opt.accent {
+  margin-top: 4px;
+  border-top: 1px dashed #82562355;
+  color: var(--brown);
+}
+.menu-opt.accent.on { color: var(--deep); }
 .log-layout { display: flex; gap: 40px; align-items: flex-start; }
 .preview-col { width: min(520px, 100%); flex: none; }
 .preview {

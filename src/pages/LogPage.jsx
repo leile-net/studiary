@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import DiaryPage from '../components/DiaryPage.jsx'
+import { DateField, MenuField, TimeField } from '../components/FieldPickers.jsx'
 import FitTextarea from '../components/FitTextarea.jsx'
 import { CameraIcon, PhotoIcon, STICKERS, Sticker } from '../components/Icons.jsx'
 import { durationMinutes, formatDuration, formatLong, timeRange } from '../lib/format.js'
@@ -408,15 +409,15 @@ export default function LogPage({ locations, onAddLocation, onSubmit, entry = nu
                 <div className="details-times">
                   <div className="fld">
                     <label htmlFor="date">Date</label>
-                    <input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                    <DateField id="date" value={date} onChange={setDate} />
                   </div>
                   <div className="fld">
                     <label htmlFor="start">Start time</label>
-                    <input id="start" type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+                    <TimeField id="start" value={start} onChange={setStart} />
                   </div>
                   <div className="fld">
                     <label htmlFor="end">End time</label>
-                    <input id="end" type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+                    <TimeField id="end" value={end} onChange={setEnd} />
                     {start && end && minutes > 0 && <div className="t">Duration: {formatDuration(minutes)}</div>}
                   </div>
                 </div>
@@ -434,26 +435,25 @@ export default function LogPage({ locations, onAddLocation, onSubmit, entry = nu
               </div>
               <div className="fld">
                 <label htmlFor="location">Location</label>
-                <select
+                <MenuField
                   id="location"
                   value={adding ? '__new' : locationId}
-                  onChange={(e) => {
-                    if (e.target.value === '__new') {
+                  placeholder="Select a location"
+                  onChange={(next) => {
+                    if (next === '__new') {
                       setAdding(true)
                       setLocationId('')
                     } else {
                       setAdding(false)
-                      setLocationId(e.target.value)
+                      setLocationId(next)
                     }
                   }}
-                >
-                  <option value="">Select a location</option>
-                  {savedLocationName && <option value="__saved">{savedLocationName}</option>}
-                  {locations.map((item) => (
-                    <option key={item.id} value={item.id}>{item.name}</option>
-                  ))}
-                  <option value="__new">Add new…</option>
-                </select>
+                  options={[
+                    ...(savedLocationName ? [{ value: '__saved', label: savedLocationName }] : []),
+                    ...locations.map((item) => ({ value: item.id, label: item.name })),
+                    { value: '__new', label: 'Add new…', accent: true },
+                  ]}
+                />
               </div>
               {adding && (
                 <div className="add-loc">
@@ -471,12 +471,16 @@ export default function LogPage({ locations, onAddLocation, onSubmit, entry = nu
               )}
               <div className="fld">
                 <label htmlFor="rating">Rating</label>
-                <select id="rating" value={rating} onChange={(e) => setRating(e.target.value)}>
-                  <option value="">Select a rating</option>
-                  {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-                    <option key={n} value={n}>{n}/10</option>
-                  ))}
-                </select>
+                <MenuField
+                  id="rating"
+                  value={rating}
+                  placeholder="Select a rating"
+                  onChange={setRating}
+                  options={Array.from({ length: 10 }, (_, i) => {
+                    const n = String(i + 1)
+                    return { value: n, label: `${n}/10` }
+                  })}
+                />
               </div>
               <div className="fld">
                 <label htmlFor="notes">Notes / thoughts</label>
