@@ -118,12 +118,12 @@ export default function HomePage({ sessions, focusId, revealId, onFocus, onRevea
           <button type="button" className={`tab ${view === 'studiary' ? 'on' : ''}`} onClick={() => setView('studiary')}>Studiary view</button>
           <button type="button" className={`tab ${view === 'list' ? 'on' : ''}`} onClick={() => setView('list')}>List view</button>
           <button type="button" className={`tab ${view === 'calendar' ? 'on' : ''}`} onClick={() => setView('calendar')}>Calendar view</button>
-          <button type="button" className="tab" onClick={showToday}>Today</button>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           {focusId && (
             <button type="button" className="btn g" onClick={() => onFocus(null)}>Show all</button>
           )}
+          <button type="button" className="tab" onClick={showToday}>Today</button>
           <SearchBar sessions={sessions} onSelect={selectFromSearch} onClear={() => onFocus(null)} />
         </div>
       </div>
