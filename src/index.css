@@ -259,6 +259,7 @@ button:disabled { cursor: default; }
   margin-bottom: 18px;
   border: 0;
   position: relative;
+  scroll-margin-top: 20px;
 }
 .card.on { box-shadow: 0 0 0 3px var(--orange), 0 6px 14px #5c3a1255; }
 .card .expand {

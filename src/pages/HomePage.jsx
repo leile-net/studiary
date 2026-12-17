@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import DiaryPage from '../components/DiaryPage.jsx'
 import EntryDetail from '../components/EntryDetail.jsx'
 import EntryMenu from '../components/EntryMenu.jsx'
@@ -31,6 +31,8 @@ export default function HomePage({ sessions, focusId, revealId, onFocus, onRevea
   const [expandedId, setExpandedId] = useState(null)
   const [listId, setListId] = useState(null)
   const [menu, setMenu] = useState(null)
+  const listItemRefs = useRef(new Map())
+  const scrollListTo = useRef(null)
 
   function openMenu(event, session) {
     event.preventDefault()
@@ -61,11 +63,46 @@ export default function HomePage({ sessions, focusId, revealId, onFocus, onRevea
     setView((current) => current)
   }
 
+  function latestToday() {
+    const today = ymd(new Date())
+    return descending.find((session) => session.session_date === today) || null
+  }
+
+  function showToday() {
+    if (view === 'calendar') {
+      const now = new Date()
+      setMonth(new Date(now.getFullYear(), now.getMonth(), 1))
+      setSelectedDate(ymd(now))
+      setExpandedId(null)
+      onFocus(null)
+      return
+    }
+    const latest = latestToday()
+    if (!latest) return
+    if (view === 'studiary') {
+      const index = ascending.findIndex((session) => session.id === latest.id)
+      setSpread(spreadIndexFor(ascending.length, index))
+      return
+    }
+    if (focusId) onFocus(null)
+    setListId(latest.id)
+    scrollListTo.current = latest.id
+  }
+
   const limit = maxSpread(ascending.length)
   const pages = pagesForSpread(ascending, Math.min(spread, limit))
   const listSessions = focusId ? descending.filter((session) => session.id === focusId) : descending
   const selectedList = listSessions.find((session) => session.id === (focusId || listId)) || null
   const daySessions = selectedDate ? sessionsOnDate(sessions, selectedDate) : []
+
+  useLayoutEffect(() => {
+    const id = scrollListTo.current
+    if (!id || view !== 'list') return
+    const node = listItemRefs.current.get(id)
+    if (!node) return
+    scrollListTo.current = null
+    node.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [view, listSessions, focusId, listId])
 
   return (
     <>
@@ -81,6 +118,7 @@ export default function HomePage({ sessions, focusId, revealId, onFocus, onRevea
           <button type="button" className={`tab ${view === 'studiary' ? 'on' : ''}`} onClick={() => setView('studiary')}>Studiary view</button>
           <button type="button" className={`tab ${view === 'list' ? 'on' : ''}`} onClick={() => setView('list')}>List view</button>
           <button type="button" className={`tab ${view === 'calendar' ? 'on' : ''}`} onClick={() => setView('calendar')}>Calendar view</button>
+          <button type="button" className="tab" onClick={showToday}>Today</button>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           {focusId && (
@@ -124,6 +162,10 @@ export default function HomePage({ sessions, focusId, revealId, onFocus, onRevea
                     type="button"
                     key={session.id}
                     className={`paper ruled card ${on ? 'on' : ''}`}
+                    ref={(node) => {
+                      if (node) listItemRefs.current.set(session.id, node)
+                      else listItemRefs.current.delete(session.id)
+                    }}
                     onClick={() => setListId(session.id)}
                     onContextMenu={(event) => openMenu(event, session)}
                   >
