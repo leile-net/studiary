@@ -33,9 +33,16 @@ create table if not exists public.entry_elements (
   x double precision not null default 8,
   y double precision not null default 8,
   w double precision,
+  h double precision,
+  font_size double precision,
   rotation double precision not null default 0,
   z_index integer not null default 1
 );
+
+-- Safe to re-run. Adds text-box size columns on databases created before they existed.
+alter table public.entry_elements add column if not exists w double precision;
+alter table public.entry_elements add column if not exists h double precision;
+alter table public.entry_elements add column if not exists font_size double precision;
 
 create index if not exists locations_user_idx on public.locations (user_id);
 create index if not exists sessions_user_idx on public.sessions (user_id, session_date);

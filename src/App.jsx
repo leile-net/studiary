@@ -6,6 +6,27 @@ import AuthPage from './pages/AuthPage.jsx'
 import HomePage from './pages/HomePage.jsx'
 import LogPage from './pages/LogPage.jsx'
 
+let textLayoutReady = false
+
+function layoutIsSet(el) {
+  return el.w != null || el.h != null || el.font_size != null
+}
+
+function missingColumn(error) {
+  return error?.code === 'PGRST204' || /column/i.test(error?.message || '')
+}
+
+async function canStoreTextLayout() {
+  if (textLayoutReady) return true
+  const { error } = await supabase.from('entry_elements').select('w, h, font_size').limit(1)
+  if (!error) {
+    textLayoutReady = true
+    return true
+  }
+  if (missingColumn(error)) return false
+  throw error
+}
+
 export default function App() {
   const [ready, setReady] = useState(false)
   const [user, setUser] = useState(null)
@@ -97,17 +118,29 @@ export default function App() {
     return data
   }
 
-  function elementRows(sessionId, elements) {
-    return elements.map((el) => ({
-      session_id: sessionId,
-      user_id: user.id,
-      kind: el.kind,
-      content: el.content || '',
-      x: el.x,
-      y: el.y,
-      rotation: el.rotation || 0,
-      z_index: el.z_index || 1,
-    }))
+  async function elementRows(sessionId, elements) {
+    const canStore = await canStoreTextLayout()
+    if (!canStore && elements.some(layoutIsSet)) {
+      throw new Error('Re-run supabase/schema.sql in the Supabase SQL editor so text box size and font can be saved.')
+    }
+    return elements.map((el) => {
+      const row = {
+        session_id: sessionId,
+        user_id: user.id,
+        kind: el.kind,
+        content: el.content || '',
+        x: el.x,
+        y: el.y,
+        rotation: el.rotation || 0,
+        z_index: el.z_index || 1,
+      }
+      if (canStore) {
+        row.w = el.w ?? null
+        row.h = el.h ?? null
+        row.font_size = el.font_size ?? null
+      }
+      return row
+    })
   }
 
   async function createSession(payload) {
@@ -119,7 +152,7 @@ export default function App() {
       .single()
     if (error) throw error
     if (elements.length) {
-      const saved = await supabase.from('entry_elements').insert(elementRows(data.id, elements))
+      const saved = await supabase.from('entry_elements').insert(await elementRows(data.id, elements))
       if (saved.error) throw saved.error
     }
     await refresh()
@@ -135,7 +168,7 @@ export default function App() {
     const removed = await supabase.from('entry_elements').delete().eq('session_id', id)
     if (removed.error) throw removed.error
     if (elements.length) {
-      const saved = await supabase.from('entry_elements').insert(elementRows(id, elements))
+      const saved = await supabase.from('entry_elements').insert(await elementRows(id, elements))
       if (saved.error) throw saved.error
     }
     await refresh()
