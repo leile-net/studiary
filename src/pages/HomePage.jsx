@@ -63,37 +63,80 @@ export default function HomePage({ sessions, focusId, revealId, onFocus, onRevea
     setView((current) => current)
   }
 
-  function latestToday() {
-    const today = ymd(new Date())
-    return descending.find((session) => session.session_date === today) || null
-  }
-
-  function showToday() {
-    if (view === 'calendar') {
-      const now = new Date()
-      setMonth(new Date(now.getFullYear(), now.getMonth(), 1))
-      setSelectedDate(ymd(now))
-      setExpandedId(null)
-      onFocus(null)
-      return
-    }
-    const latest = latestToday()
-    if (!latest) return
-    if (view === 'studiary') {
-      const index = ascending.findIndex((session) => session.id === latest.id)
-      setSpread(spreadIndexFor(ascending.length, index))
-      return
-    }
-    if (focusId) onFocus(null)
-    setListId(latest.id)
-    scrollListTo.current = latest.id
-  }
-
   const limit = maxSpread(ascending.length)
   const pages = pagesForSpread(ascending, Math.min(spread, limit))
   const listSessions = focusId ? descending.filter((session) => session.id === focusId) : descending
   const selectedList = listSessions.find((session) => session.id === (focusId || listId)) || null
   const daySessions = selectedDate ? sessionsOnDate(sessions, selectedDate) : []
+
+  function latestToday() {
+    const today = ymd(new Date())
+    return descending.find((session) => session.session_date === today) || null
+  }
+
+  function latestLogged() {
+    return descending[0] || null
+  }
+
+  function sessionVisibleInView(session) {
+    if (view === 'studiary') {
+      return pages.left?.id === session.id || pages.right?.id === session.id
+    }
+    if (view === 'list') {
+      if (focusId && focusId !== session.id) return false
+      const node = listItemRefs.current.get(session.id)
+      if (!node) return false
+      const rect = node.getBoundingClientRect()
+      return rect.bottom > 0 && rect.top < window.innerHeight && rect.right > 0 && rect.left < window.innerWidth
+    }
+    if (view === 'calendar') {
+      const [year, monthIndex] = session.session_date.split('-').map(Number)
+      return (
+        selectedDate === session.session_date
+        && month.getFullYear() === year
+        && month.getMonth() === monthIndex - 1
+      )
+    }
+    return false
+  }
+
+  function showSession(session) {
+    if (view === 'studiary') {
+      const index = ascending.findIndex((item) => item.id === session.id)
+      setSpread(spreadIndexFor(ascending.length, index))
+      return
+    }
+    if (view === 'calendar') {
+      const [year, monthIndex] = session.session_date.split('-').map(Number)
+      setMonth(new Date(year, monthIndex - 1, 1))
+      setSelectedDate(session.session_date)
+      setExpandedId(session.id)
+      onFocus(null)
+      return
+    }
+    if (focusId) onFocus(null)
+    setListId(session.id)
+    scrollListTo.current = session.id
+  }
+
+  function showToday() {
+    const latest = latestToday()
+    if (latest) {
+      if (view === 'calendar') {
+        const now = new Date()
+        setMonth(new Date(now.getFullYear(), now.getMonth(), 1))
+        setSelectedDate(ymd(now))
+        setExpandedId(null)
+        onFocus(null)
+        return
+      }
+      showSession(latest)
+      return
+    }
+    const recent = latestLogged()
+    if (!recent || sessionVisibleInView(recent)) return
+    showSession(recent)
+  }
 
   useLayoutEffect(() => {
     const id = scrollListTo.current
