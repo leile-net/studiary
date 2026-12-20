@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import FitTextarea from './FitTextarea.jsx'
 import InkScroll from './InkScroll.jsx'
 import { Sticker } from './Icons.jsx'
@@ -22,6 +22,16 @@ export default function DiaryPage({
   const pageRef = useRef(null)
   const [viewport, setViewport] = useState({ w: 0, h: 0 })
   const [canvas, setCanvas] = useState({ w: 0, h: 0 })
+  const [selectedId, setSelectedId] = useState(null)
+
+  useEffect(() => {
+    if (!editable) return undefined
+    function onDoc(event) {
+      if (!event.target.closest?.('.piece.text, .piece.notes, .piece.field')) setSelectedId(null)
+    }
+    document.addEventListener('pointerdown', onDoc)
+    return () => document.removeEventListener('pointerdown', onDoc)
+  }, [editable])
 
   useLayoutEffect(() => {
     const scroll = scrollRef.current
@@ -137,8 +147,14 @@ export default function DiaryPage({
               </div>
             )
           }
+          const selected = selectedId === el.id
           return (
-            <div key={el.id} className={`piece ${writing ? el.kind : 'field'}`} style={style}>
+            <div
+              key={el.id}
+              className={`piece ${writing ? el.kind : 'field'}${selected ? ' on' : ''}`}
+              style={style}
+              onPointerDown={editable ? () => setSelectedId(el.id) : undefined}
+            >
               {editable && (
                 <div className="grip" onPointerDown={(e) => drag(e, el)}>
                   <button type="button" className="x" aria-label="Remove" onPointerDown={(e) => e.stopPropagation()} onClick={() => onDelete?.(el.id)}>×</button>
@@ -151,6 +167,7 @@ export default function DiaryPage({
                     placeholder={el.kind === 'text' ? 'write something…' : ''}
                     aria-label={el.kind === 'text' ? 'Custom text' : 'Notes'}
                     onChange={(e) => onChange?.(el.id, e.target.value)}
+                    onFocus={() => setSelectedId(el.id)}
                   />
                 ) : (
                   <div className="hand">{el.content}</div>
