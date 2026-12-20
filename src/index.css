@@ -201,7 +201,7 @@ button:disabled { cursor: default; }
 .search-hit:hover { background: #fff8ea; }
 .search-empty { color: #825623aa; cursor: default; }
 .hit-date { color: var(--brown); font-size: 15px; }
-.hit-notes { font-family: Caveat, cursive; font-size: 20px; color: #4a4745; line-height: 1.1; }
+.hit-notes { font-family: Caveat, cursive; font-size: 20px; color: var(--brown); line-height: 1.1; }
 
 .paper {
   position: relative;
@@ -298,7 +298,7 @@ button:disabled { cursor: default; }
     var(--cream);
 }
 .detail-copy { width: min(380px, 52%); }
-.detail .hand { font-size: 28px; }
+.detail .hand { font-size: 28px; color: var(--brown); }
 .pol {
   position: absolute;
   background: #fff8ea;
@@ -420,11 +420,19 @@ button:disabled { cursor: default; }
   padding: 0;
   font-size: 13px;
 }
-.piece.field, .piece.text, .piece.notes {
-  background: #fff8eacc;
-  border: 2px solid #82562388;
+.piece.field, .piece.notes, .piece.text {
+  background: transparent;
+  border: 2px solid transparent;
   border-radius: 4px 12px 4px 12px;
   padding: 6px 10px 8px;
+}
+.piece.field.on,
+.piece.notes.on,
+.piece.text.on,
+.piece.field:focus-within,
+.piece.notes:focus-within,
+.piece.text:focus-within {
+  border-color: var(--brown);
 }
 .piece.field { min-width: 160px; }
 .piece.notes, .piece.text { width: 46%; }
@@ -443,6 +451,8 @@ button:disabled { cursor: default; }
   outline: none;
   min-height: 72px;
 }
+.piece.notes textarea,
+.piece.notes .hand { color: var(--brown); }
 .piece.field .field-text { font-size: 16px; color: var(--brown); }
 .polaroid {
   background: #fff8ea;
@@ -515,6 +525,7 @@ button:disabled { cursor: default; }
   resize: none;
   overflow: hidden;
   overflow-wrap: anywhere;
+  color: var(--brown);
 }
 .pick { position: relative; }
 .pick-btn {
