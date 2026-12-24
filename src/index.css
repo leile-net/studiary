@@ -764,6 +764,70 @@ button:disabled { cursor: default; }
   margin: 16px 0 0;
   color: var(--deep);
 }
+.export-back {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 132px 24px 36px;
+  overflow: auto;
+  background: #3b2a1455;
+}
+.export-pop {
+  width: min(420px, calc(100% - 16px));
+  padding: 28px 32px 28px;
+  outline: none;
+}
+.export-title {
+  font-size: 38px;
+  margin: 4px 4px 20px;
+}
+.export-preview {
+  min-height: 220px;
+  display: grid;
+  place-items: center;
+  margin: 0 4px 22px;
+  padding: 12px;
+  background: #f6e2c4;
+  border: 2px solid #82562355;
+  border-radius: 4px 12px 4px 12px;
+  overflow: hidden;
+}
+.export-preview-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  box-shadow: 0 6px 14px #5c3a1255;
+}
+.export-preview-wait {
+  font-family: Caveat, cursive;
+  font-size: 26px;
+  color: #825623aa;
+  padding: 48px 12px;
+}
+.export-sheet {
+  width: 527px;
+  height: 460px;
+}
+.export-offscreen {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 527px;
+  height: 460px;
+  pointer-events: none;
+}
+.export-format {
+  margin: 0 4px 22px;
+}
+.export-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 4px 4px 0;
+}
 .add-loc { display: flex; gap: 8px; margin: -6px 0 14px; }
 .add-loc .btn { min-height: 42px; }
 .submit-row { text-align: center; margin-top: 8px; }
