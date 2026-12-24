@@ -72,8 +72,10 @@ export default function App() {
     for (const id of Object.keys(grouped)) {
       grouped[id].sort((a, b) => a.z_index - b.z_index)
     }
+    const nextSessions = ses.data.map((session) => ({ ...session, elements: grouped[session.id] || [] }))
     setLocations(loc.data)
-    setSessions(ses.data.map((session) => ({ ...session, elements: grouped[session.id] || [] })))
+    setSessions(nextSessions)
+    setEditing((current) => (current ? nextSessions.find((session) => session.id === current.id) || current : current))
   }, [])
 
   useEffect(() => {
@@ -95,6 +97,50 @@ export default function App() {
     if (error) throw error
     setLocations((prev) => [...prev, data].sort((a, b) => a.name.localeCompare(b.name)))
     return data
+  }
+
+  async function updateLocation(id, name) {
+    const trimmed = name.trim()
+    if (!trimmed) throw new Error('Enter a location name.')
+    const current = locations.find((item) => item.id === id)
+    if (!current) throw new Error('That location is gone.')
+    if (current.name === trimmed) return current
+    const clash = locations.find((item) => item.id !== id && item.name.toLowerCase() === trimmed.toLowerCase())
+    if (clash) throw new Error('You already have a location with that name.')
+    const { data, error } = await supabase
+      .from('locations')
+      .update({ name: trimmed })
+      .eq('id', id)
+      .select()
+      .single()
+    if (error) throw error
+    const matches = sessions.filter((session) => session.location_name.toLowerCase() === current.name.toLowerCase())
+    if (matches.length) {
+      const renamed = await supabase
+        .from('sessions')
+        .update({ location_name: trimmed })
+        .in('id', matches.map((session) => session.id))
+      if (renamed.error) throw renamed.error
+      const elementIds = matches.flatMap((session) =>
+        (session.elements || []).filter((el) => el.kind === 'location').map((el) => el.id),
+      )
+      if (elementIds.length) {
+        const pins = await supabase
+          .from('entry_elements')
+          .update({ content: `📍${trimmed}` })
+          .in('id', elementIds)
+        if (pins.error) throw pins.error
+      }
+    }
+    setLocations((prev) => prev.map((item) => (item.id === id ? data : item)).sort((a, b) => a.name.localeCompare(b.name)))
+    await refresh()
+    return data
+  }
+
+  async function deleteLocation(id) {
+    const { error } = await supabase.from('locations').delete().eq('id', id)
+    if (error) throw error
+    setLocations((prev) => prev.filter((item) => item.id !== id))
   }
 
   function elementRows(sessionId, elements) {
@@ -209,6 +255,8 @@ export default function App() {
           locations={locations}
           entry={editing}
           onAddLocation={addLocation}
+          onUpdateLocation={updateLocation}
+          onDeleteLocation={deleteLocation}
           onSubmit={editing ? (payload) => updateSession(editing.id, payload) : createSession}
         />
       )}
