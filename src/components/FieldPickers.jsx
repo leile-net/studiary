@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { formatClock, formatLong, monthLabel, pad, parseISODate, ymd } from '../lib/format.js'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -6,19 +7,24 @@ const HOURS = Array.from({ length: 12 }, (_, i) => i + 1)
 const MINUTES = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]
 const CLOSED = { lift: false, flip: false, placed: false }
 
-function usePicker() {
+function usePicker({ ignoreSelector, onEscape } = {}) {
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState(CLOSED)
   const root = useRef(null)
   const pop = useRef(null)
+  const escapeRef = useRef(onEscape)
+  escapeRef.current = onEscape
 
   useEffect(() => {
     if (!open) return undefined
     function onPointer(event) {
-      if (!root.current?.contains(event.target)) setOpen(false)
+      if (root.current?.contains(event.target)) return
+      if (ignoreSelector && event.target.closest?.(ignoreSelector)) return
+      setOpen(false)
     }
     function onKey(event) {
       if (event.key !== 'Escape') return
+      if (escapeRef.current?.()) return
       setOpen(false)
       root.current?.querySelector('.pick-btn')?.focus()
     }
@@ -28,7 +34,7 @@ function usePicker() {
       document.removeEventListener('mousedown', onPointer)
       document.removeEventListener('keydown', onKey)
     }
-  }, [open])
+  }, [open, ignoreSelector])
 
   useLayoutEffect(() => {
     if (!open || !root.current || !pop.current) return
@@ -320,6 +326,291 @@ export function MenuField({ id, value, onChange, options, placeholder = 'Select'
             )
           })}
         </div>
+      )}
+    </div>
+  )
+}
+
+function placeActionMenu(button) {
+  const rect = button.getBoundingClientRect()
+  const width = 190
+  const height = 108
+  const margin = 8
+  let left = rect.right - width
+  let top = rect.bottom + 4
+  if (left < margin) left = margin
+  if (left + width > window.innerWidth - margin) left = window.innerWidth - width - margin
+  if (top + height > window.innerHeight - margin) top = Math.max(margin, rect.top - height - 4)
+  return { left, top }
+}
+
+export function LocationField({
+  id,
+  value,
+  locations,
+  savedLocationName = '',
+  adding = false,
+  placeholder = 'Select a location',
+  onChange,
+  onRename,
+  onDelete,
+  onError,
+}) {
+  const [menuFor, setMenuFor] = useState(null)
+  const [menuPos, setMenuPos] = useState({ left: 0, top: 0 })
+  const [editingId, setEditingId] = useState(null)
+  const [draft, setDraft] = useState('')
+  const [busy, setBusy] = useState(false)
+  const editInput = useRef(null)
+  const skipBlur = useRef(false)
+
+  function closeExtras() {
+    setMenuFor(null)
+    setEditingId(null)
+    setDraft('')
+    skipBlur.current = false
+  }
+
+  const { open, show, toggle, close, pos, root, pop } = usePicker({
+    ignoreSelector: '.loc-actions',
+    onEscape: () => {
+      if (menuFor) {
+        setMenuFor(null)
+        return true
+      }
+      if (editingId) {
+        skipBlur.current = true
+        setEditingId(null)
+        setDraft('')
+        return true
+      }
+      return false
+    },
+  })
+
+  const panelId = `${id}-panel`
+  const options = [
+    ...(savedLocationName ? [{ value: '__saved', label: savedLocationName, manageable: false }] : []),
+    ...locations.map((item) => ({ value: item.id, label: item.name, manageable: true })),
+    { value: '__new', label: 'Add new…', accent: true, manageable: false },
+  ]
+  const selectedValue = adding ? '__new' : value
+  const selected = options.find((option) => String(option.value) === String(selectedValue))
+  const focusOption = useRef(false)
+
+  useEffect(() => {
+    if (open) return
+    closeExtras()
+  }, [open])
+
+  useEffect(() => {
+    if (!editingId) return
+    editInput.current?.focus()
+    editInput.current?.select()
+  }, [editingId])
+
+  useEffect(() => {
+    if (!menuFor) return undefined
+    function onScroll() {
+      setMenuFor(null)
+    }
+    window.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', onScroll)
+    return () => {
+      window.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [menuFor])
+
+  useLayoutEffect(() => {
+    if (!open || !focusOption.current || !pop.current) return
+    focusOption.current = false
+    const current = pop.current.querySelector('[aria-selected="true"]') || pop.current.querySelector('[role="option"]')
+    current?.focus()
+  }, [open, pop])
+
+  function onKeyDown(event) {
+    if (editingId) return
+    const items = [...(pop.current?.querySelectorAll('[role="option"]') || [])]
+    const index = items.findIndex((item) => item === document.activeElement)
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      if (!open) {
+        focusOption.current = true
+        show()
+        return
+      }
+      items[Math.min(items.length - 1, index + 1)]?.focus()
+    } else if (event.key === 'ArrowUp' && open) {
+      event.preventDefault()
+      items[Math.max(0, index < 0 ? 0 : index - 1)]?.focus()
+    } else if (event.key === 'Home' && open) {
+      event.preventDefault()
+      items[0]?.focus()
+    } else if (event.key === 'End' && open) {
+      event.preventDefault()
+      items[items.length - 1]?.focus()
+    }
+  }
+
+  function choose(next) {
+    setMenuFor(null)
+    onChange(next)
+    close()
+  }
+
+  function openMenu(event, locationId) {
+    event.preventDefault()
+    event.stopPropagation()
+    if (editingId) return
+    if (menuFor === locationId) {
+      setMenuFor(null)
+      return
+    }
+    setMenuPos(placeActionMenu(event.currentTarget))
+    setMenuFor(locationId)
+  }
+
+  function startEdit(locationId) {
+    const location = locations.find((item) => item.id === locationId)
+    if (!location) return
+    setMenuFor(null)
+    setEditingId(locationId)
+    setDraft(location.name)
+  }
+
+  async function saveEdit() {
+    if (!editingId || busy) return
+    const location = locations.find((item) => item.id === editingId)
+    const next = draft.trim()
+    if (!location) {
+      setEditingId(null)
+      setDraft('')
+      return
+    }
+    if (!next || next === location.name) {
+      setEditingId(null)
+      setDraft('')
+      return
+    }
+    setBusy(true)
+    onError?.('')
+    try {
+      await onRename(editingId, next)
+      setEditingId(null)
+      setDraft('')
+    } catch (err) {
+      onError?.(err.message || 'Could not rename that location.')
+      editInput.current?.focus()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function removeLocation(locationId) {
+    setMenuFor(null)
+    setBusy(true)
+    onError?.('')
+    try {
+      await onDelete(locationId)
+      if (String(value) === String(locationId)) onChange('')
+    } catch (err) {
+      onError?.(err.message || 'Could not delete that location.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="pick" ref={root} onKeyDown={onKeyDown}>
+      <FieldButton
+        id={id}
+        open={open}
+        text={selected?.label || ''}
+        placeholder={placeholder}
+        controls={panelId}
+        popup="listbox"
+        onClick={toggle}
+      />
+      {open && (
+        <div id={panelId} ref={pop} className={panelClass(pos, 'menu-pop')} role="listbox" aria-labelledby={id}>
+          {options.map((option) => {
+            const on = String(option.value) === String(selectedValue)
+            const editing = option.manageable && editingId === option.value
+            if (editing) {
+              return (
+                <div key={option.value} className={`loc-row ${on ? 'on' : ''}`}>
+                  <input
+                    ref={editInput}
+                    className="loc-edit"
+                    aria-label="Location name"
+                    value={draft}
+                    disabled={busy}
+                    onChange={(event) => setDraft(event.target.value)}
+                    onBlur={() => {
+                      if (skipBlur.current) {
+                        skipBlur.current = false
+                        return
+                      }
+                      saveEdit()
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        event.currentTarget.blur()
+                      }
+                    }}
+                  />
+                </div>
+              )
+            }
+            return (
+              <div key={option.value} className={`loc-row ${on ? 'on' : ''} ${option.accent ? 'accent' : ''}`}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={on}
+                  className={`menu-opt ${on ? 'on' : ''} ${option.accent ? 'accent' : ''}`}
+                  onClick={() => choose(option.value)}
+                >
+                  {option.label}
+                </button>
+                {option.manageable && (
+                  <button
+                    type="button"
+                    className={`loc-more ${menuFor === option.value ? 'open' : ''}`}
+                    aria-label={`Options for ${option.label}`}
+                    aria-haspopup="menu"
+                    aria-expanded={menuFor === option.value}
+                    disabled={busy}
+                    onClick={(event) => openMenu(event, option.value)}
+                  >
+                    ⋯
+                  </button>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+      {menuFor && createPortal(
+        <div className="menu loc-actions" style={{ left: menuPos.left, top: menuPos.top }} role="menu">
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => startEdit(menuFor)}
+          >
+            Edit location
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => removeLocation(menuFor)}
+          >
+            Delete location
+          </button>
+        </div>,
+        document.body,
       )}
     </div>
   )

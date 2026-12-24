@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import DiaryPage from '../components/DiaryPage.jsx'
-import { DateField, MenuField, TimeField } from '../components/FieldPickers.jsx'
+import { DateField, LocationField, MenuField, TimeField } from '../components/FieldPickers.jsx'
 import FitTextarea from '../components/FitTextarea.jsx'
 import { CameraIcon, PhotoIcon, STICKERS, Sticker } from '../components/Icons.jsx'
 import { durationMinutes, formatDuration, formatLong, timeRange } from '../lib/format.js'
@@ -109,7 +109,7 @@ function syncAuto(prev, specs) {
   return changed ? next : prev
 }
 
-export default function LogPage({ locations, onAddLocation, onSubmit, entry = null }) {
+export default function LogPage({ locations, onAddLocation, onUpdateLocation, onDeleteLocation, onSubmit, entry = null }) {
   const [mode, setMode] = useState('details')
   const [date, setDate] = useState(entry?.session_date || '')
   const [start, setStart] = useState(timeValue(entry?.start_time))
@@ -117,6 +117,7 @@ export default function LogPage({ locations, onAddLocation, onSubmit, entry = nu
   const [locationId, setLocationId] = useState(() => startingLocationId(locations, entry))
   const [adding, setAdding] = useState(false)
   const [newLocation, setNewLocation] = useState('')
+  const [retiredNames, setRetiredNames] = useState([])
   const [rating, setRating] = useState(entry?.rating ? String(entry.rating) : '')
   const [notes, setNotes] = useState(
     () => entry?.notes || entry?.elements?.find((el) => el.kind === 'notes')?.content || '',
@@ -132,7 +133,8 @@ export default function LogPage({ locations, onAddLocation, onSubmit, entry = nu
   const location = locations.find((item) => item.id === locationId)
   const savedLocationName =
     entry?.location_name &&
-    !locations.some((item) => item.name.toLowerCase() === entry.location_name.toLowerCase())
+    !locations.some((item) => item.name.toLowerCase() === entry.location_name.toLowerCase()) &&
+    !retiredNames.some((name) => name.toLowerCase() === entry.location_name.toLowerCase())
       ? entry.location_name
       : ''
   const locationName = location?.name || (locationId === '__saved' ? savedLocationName : '')
@@ -435,10 +437,14 @@ export default function LogPage({ locations, onAddLocation, onSubmit, entry = nu
               </div>
               <div className="fld">
                 <label htmlFor="location">Location</label>
-                <MenuField
+                <LocationField
                   id="location"
-                  value={adding ? '__new' : locationId}
+                  value={locationId}
+                  adding={adding}
+                  savedLocationName={savedLocationName}
+                  locations={locations}
                   placeholder="Select a location"
+                  onError={setError}
                   onChange={(next) => {
                     if (next === '__new') {
                       setAdding(true)
@@ -448,11 +454,17 @@ export default function LogPage({ locations, onAddLocation, onSubmit, entry = nu
                       setLocationId(next)
                     }
                   }}
-                  options={[
-                    ...(savedLocationName ? [{ value: '__saved', label: savedLocationName }] : []),
-                    ...locations.map((item) => ({ value: item.id, label: item.name })),
-                    { value: '__new', label: 'Add new…', accent: true },
-                  ]}
+                  onRename={async (id, name) => {
+                    const current = locations.find((item) => item.id === id)
+                    await onUpdateLocation(id, name)
+                    if (current) setRetiredNames((prev) => [...prev, current.name])
+                  }}
+                  onDelete={async (id) => {
+                    const current = locations.find((item) => item.id === id)
+                    await onDeleteLocation(id)
+                    if (current) setRetiredNames((prev) => [...prev, current.name])
+                    if (locationId === id) setLocationId('')
+                  }}
                 />
               </div>
               {adding && (
