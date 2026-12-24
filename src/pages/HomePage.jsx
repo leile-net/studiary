@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import DiaryPage from '../components/DiaryPage.jsx'
 import EntryDetail from '../components/EntryDetail.jsx'
 import EntryMenu from '../components/EntryMenu.jsx'
+import ExportDialog from '../components/ExportDialog.jsx'
 import SearchBar from '../components/SearchBar.jsx'
 import { Squiggle } from '../components/Icons.jsx'
 import {
@@ -31,6 +32,7 @@ export default function HomePage({ sessions, focusId, revealId, onFocus, onRevea
   const [expandedId, setExpandedId] = useState(null)
   const [listId, setListId] = useState(null)
   const [menu, setMenu] = useState(null)
+  const [exporting, setExporting] = useState(null)
   const listItemRefs = useRef(new Map())
   const scrollListTo = useRef(null)
 
@@ -289,8 +291,16 @@ export default function HomePage({ sessions, focusId, revealId, onFocus, onRevea
           x={menu.x}
           y={menu.y}
           onEdit={() => onEdit(menu.session)}
+          onExport={() => setExporting(menu.session)}
           onDelete={() => onDelete(menu.session.id)}
           onClose={() => setMenu(null)}
+        />
+      )}
+      {exporting && (
+        <ExportDialog
+          session={exporting}
+          sessions={sessions}
+          onClose={() => setExporting(null)}
         />
       )}
     </>

@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-export default function EntryMenu({ x, y, onEdit, onDelete, onClose }) {
+export default function EntryMenu({ x, y, onEdit, onExport, onDelete, onClose }) {
   const ref = useRef(null)
-  const [pos, setPos] = useState(() => place(x, y, 190, 108))
+  const [pos, setPos] = useState(() => place(x, y, 190, 148))
 
   useLayoutEffect(() => {
     const el = ref.current
@@ -48,6 +48,16 @@ export default function EntryMenu({ x, y, onEdit, onDelete, onClose }) {
         }}
       >
         Edit entry
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        onClick={() => {
+          onExport()
+          onClose()
+        }}
+      >
+        Export entry
       </button>
       <button
         type="button"
