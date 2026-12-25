@@ -371,6 +371,7 @@ export default function LogPage({ locations, onAddLocation, onUpdateLocation, on
               editable
               empty="fill in the details and they’ll land on this page"
               onMove={(id, x, y) => setElements((prev) => prev.map((el) => (el.id === id ? { ...el, x, y } : el)))}
+              onLayout={(id, patch) => setElements((prev) => prev.map((el) => (el.id === id ? { ...el, ...patch } : el)))}
               onChange={(id, content) => {
                 const target = elements.find((el) => el.id === id)
                 if (target?.kind === 'notes') setNotes(content)
@@ -390,7 +391,11 @@ export default function LogPage({ locations, onAddLocation, onUpdateLocation, on
               }}
               onFront={(id) =>
                 setElements((prev) => {
+                  const current = prev.find((el) => el.id === id)
+                  if (!current) return prev
                   const max = Math.max(1, ...prev.map((el) => el.z_index || 1))
+                  const atMax = prev.filter((el) => (el.z_index || 1) === max)
+                  if (atMax.length === 1 && atMax[0].id === id) return prev
                   return prev.map((el) => (el.id === id ? { ...el, z_index: max + 1 } : el))
                 })
               }
@@ -398,7 +403,7 @@ export default function LogPage({ locations, onAddLocation, onUpdateLocation, on
             />
           </div>
           <div className="stamp-row"><span className="dy">ENTRY PREVIEW</span></div>
-          <p className="hint">drag a piece to move it · × removes it</p>
+          <p className="hint">click a text box to resize it or change the font · drag a piece to move it · × removes it</p>
         </div>
 
         <div className="form-col">

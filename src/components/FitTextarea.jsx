@@ -28,7 +28,7 @@ function fit(el) {
   el.style.width = ''
 }
 
-export default function FitTextarea({ value, onChange, ...rest }) {
+export default function FitTextarea({ value, onChange, fitSignal, ...rest }) {
   const ref = useRef(null)
 
   useLayoutEffect(() => {
@@ -44,7 +44,7 @@ export default function FitTextarea({ value, onChange, ...rest }) {
     })
     observer.observe(el)
     return () => observer.disconnect()
-  }, [value])
+  }, [value, fitSignal])
 
   return <textarea {...rest} ref={ref} rows={1} value={value} onChange={onChange} />
 }
