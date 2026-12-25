@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import BackButton from '../components/BackButton.jsx'
-import { chartSeries, statsFor } from '../lib/analytics.js'
+import { chartSeries, formatRating, statsFor } from '../lib/analytics.js'
 import { formatDuration, inPeriod, periodLabel, periodStart, shiftPeriod, ymd } from '../lib/format.js'
 
 export default function AnalyticsPage({ sessions, onBack }) {
@@ -12,14 +12,14 @@ export default function AnalyticsPage({ sessions, onBack }) {
   const shownStart = periodStart(anchor, mode)
   const atCurrent = ymd(shownStart) >= ymd(todayStart)
   const ranged = useMemo(() => sessions.filter((session) => inPeriod(session, anchor, mode)), [sessions, anchor, mode])
-  const stats = useMemo(() => statsFor(ranged), [ranged])
+  const stats = useMemo(() => statsFor(ranged, metric), [ranged, metric])
   const series = useMemo(() => chartSeries(sessions, anchor, mode, metric), [sessions, anchor, mode, metric])
   const max = metric === 'rating' ? 10 : niceMax(Math.max(0, ...series.map((bar) => bar.value)))
   const ticks = metric === 'rating' ? [0, 2, 4, 6, 8, 10] : tickMarks(max)
   const [tip, setTip] = useState(null)
 
   function showTip(event, bar) {
-    const text = metric === 'time' ? formatDuration(bar.minutes) : ratingLabel(bar.rating)
+    const text = metric === 'time' ? formatDuration(bar.minutes) : formatRating(bar.rating)
     setTip({
       text,
       x: event.clientX,
@@ -63,7 +63,7 @@ export default function AnalyticsPage({ sessions, onBack }) {
                     tick > 0 && <div key={tick} className="tick" style={{ bottom: `${(tick / max) * 100}%` }} />
                   ))}
                   {series.map((bar, index) => {
-                    const text = metric === 'time' ? formatDuration(bar.minutes) : ratingLabel(bar.rating)
+                    const text = metric === 'time' ? formatDuration(bar.minutes) : formatRating(bar.rating)
                     return (
                       <div className="bar-col" key={`${bar.label}-${index}`}>
                         <div
@@ -110,10 +110,21 @@ export default function AnalyticsPage({ sessions, onBack }) {
           </div>
           <div className="note">
             <div className="tape p" style={{ top: -12, left: 120 }} />
-            <Stat k="Average time studied in a day:" v={stats.average} />
-            <Stat k="Most studied in a day:" v={stats.most} />
-            <Stat k="Least studied in a day:" v={stats.least} />
-            <Stat k="Favorite location:" v={stats.favorite} />
+            {metric === 'rating' ? (
+              <>
+                <Stat k="Average rating:" v={stats.average} />
+                <Stat k="Day with highest average rating:" v={stats.most} />
+                <Stat k="Day with lowest average rating:" v={stats.least} />
+                <Stat k="Favorite location:" v={stats.favorite} />
+              </>
+            ) : (
+              <>
+                <Stat k="Average time studied in a day:" v={stats.average} />
+                <Stat k="Most studied in a day:" v={stats.most} />
+                <Stat k="Least studied in a day:" v={stats.least} />
+                <Stat k="Favorite location:" v={stats.favorite} />
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -127,12 +138,6 @@ function Stat({ k, v }) {
       <span className="k">{k}</span> <span className="hand">{v}</span>
     </div>
   )
-}
-
-function ratingLabel(rating) {
-  if (!rating) return '0/10'
-  const n = Math.round(rating * 10) / 10
-  return Number.isInteger(n) ? `${n}/10` : `${n.toFixed(1)}/10`
 }
 
 function hourLabel(hours) {
