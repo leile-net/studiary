@@ -103,6 +103,15 @@ export function Sticker({ name, size = 56 }) {
   )
 }
 
+export function BackIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M19 12H6" fill="none" stroke="#825623" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M12 6.5 5.5 12 12 17.5" fill="none" stroke="#825623" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
 export function PersonIcon() {
   return (
     <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true">

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import BackButton from '../components/BackButton.jsx'
 import DiaryPage from '../components/DiaryPage.jsx'
 import { DateField, LocationField, MenuField, TimeField } from '../components/FieldPickers.jsx'
 import FitTextarea from '../components/FitTextarea.jsx'
@@ -109,7 +110,7 @@ function syncAuto(prev, specs) {
   return changed ? next : prev
 }
 
-export default function LogPage({ locations, onAddLocation, onUpdateLocation, onDeleteLocation, onSubmit, entry = null }) {
+export default function LogPage({ locations, onAddLocation, onUpdateLocation, onDeleteLocation, onSubmit, onBack, entry = null }) {
   const [mode, setMode] = useState('details')
   const [date, setDate] = useState(entry?.session_date || '')
   const [start, setStart] = useState(timeValue(entry?.start_time))
@@ -357,7 +358,10 @@ export default function LogPage({ locations, onAddLocation, onUpdateLocation, on
 
   return (
     <>
-      <div className="ttl" style={{ marginBottom: 16 }}>{entry ? 'Edit your study session' : 'Log your study session'}</div>
+      <div className="page-head">
+        <BackButton onClick={onBack} />
+        <div className="ttl">{entry ? 'Edit your study session' : 'Log your study session'}</div>
+      </div>
       <div className="log-layout">
         <div className="preview-col">
           <div className="paper ruled preview">

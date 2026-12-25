@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
+import BackButton from '../components/BackButton.jsx'
 import { chartSeries, statsFor } from '../lib/analytics.js'
 import { formatDuration, inPeriod, periodLabel, periodStart, shiftPeriod, ymd } from '../lib/format.js'
 
-export default function AnalyticsPage({ sessions }) {
+export default function AnalyticsPage({ sessions, onBack }) {
   const [metric, setMetric] = useState('time')
   const [mode, setMode] = useState('week')
   const [anchor, setAnchor] = useState(() => new Date())
@@ -30,7 +31,10 @@ export default function AnalyticsPage({ sessions }) {
 
   return (
     <>
-      <div className="ttl" style={{ marginBottom: 16 }}>Analytics</div>
+      <div className="page-head">
+        <BackButton onClick={onBack} />
+        <div className="ttl">Analytics</div>
+      </div>
       <div className="analytics">
         <div className="chart-col">
           <div className="tabs">

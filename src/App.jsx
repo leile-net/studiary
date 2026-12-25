@@ -203,15 +203,17 @@ export default function App() {
     await refresh()
   }
 
+  function goHome() {
+    setEditing(null)
+    setRoute('home')
+  }
+
   if (!ready) return <div className="splash">opening your studiary…</div>
   if (!user) return <AuthPage schemaMissing={schemaMissing} />
 
   return (
     <Shell
-      onHome={() => {
-        setEditing(null)
-        setRoute('home')
-      }}
+      onHome={goHome}
       onAnalytics={() => setRoute('analytics')}
       onLogout={async () => {
         const { error } = await supabase.auth.signOut()
@@ -258,9 +260,10 @@ export default function App() {
           onUpdateLocation={updateLocation}
           onDeleteLocation={deleteLocation}
           onSubmit={editing ? (payload) => updateSession(editing.id, payload) : createSession}
+          onBack={goHome}
         />
       )}
-      {route === 'analytics' && <AnalyticsPage sessions={sessions} />}
+      {route === 'analytics' && <AnalyticsPage sessions={sessions} onBack={goHome} />}
     </Shell>
   )
 }
