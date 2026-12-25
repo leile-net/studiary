@@ -15,7 +15,13 @@ function dayKeyTotals(sessions) {
   return map
 }
 
-export function statsFor(sessions) {
+export function formatRating(rating) {
+  if (!rating) return '0/10'
+  const n = Math.round(rating * 10) / 10
+  return Number.isInteger(n) ? `${n}/10` : `${n.toFixed(1)}/10`
+}
+
+export function statsFor(sessions, metric = 'time') {
   if (!sessions.length) {
     return {
       average: '—',
@@ -24,6 +30,7 @@ export function statsFor(sessions) {
       favorite: '—',
     }
   }
+  if (metric === 'rating') return ratingStats(sessions)
   const byDay = dayKeyTotals(sessions)
   let mostKey = null
   let leastKey = null
@@ -38,20 +45,51 @@ export function statsFor(sessions) {
     const name = session.location_name
     locations.set(name, (locations.get(name) || 0) + session.duration_minutes)
   }
-  let favorite = '—'
-  let best = -1
-  for (const [name, minutes] of [...locations.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
-    if (minutes > best) {
-      best = minutes
-      favorite = name
-    }
-  }
   return {
     average: formatDuration(total / byDay.size),
     most: `${formatDuration(byDay.get(mostKey).minutes)} (${formatSlash(mostKey)})`,
     least: `${formatDuration(byDay.get(leastKey).minutes)} (${formatSlash(leastKey)})`,
-    favorite,
+    favorite: favoriteBy(locations, (minutes) => minutes),
   }
+}
+
+function ratingStats(sessions) {
+  const byDay = dayKeyTotals(sessions)
+  const dayAverages = new Map()
+  let mostKey = null
+  let leastKey = null
+  for (const [key, row] of byDay) {
+    const avg = average(row.ratings)
+    dayAverages.set(key, avg)
+    if (!mostKey || avg > dayAverages.get(mostKey)) mostKey = key
+    if (!leastKey || avg < dayAverages.get(leastKey)) leastKey = key
+  }
+  const locations = new Map()
+  for (const session of sessions) {
+    const name = session.location_name
+    const ratings = locations.get(name) || []
+    ratings.push(Number(session.rating))
+    locations.set(name, ratings)
+  }
+  return {
+    average: formatRating(average(sessions.map((session) => Number(session.rating)))),
+    most: `${formatRating(dayAverages.get(mostKey))} (${formatSlash(mostKey)})`,
+    least: `${formatRating(dayAverages.get(leastKey))} (${formatSlash(leastKey)})`,
+    favorite: favoriteBy(locations, average),
+  }
+}
+
+function favoriteBy(locations, score) {
+  let favorite = '—'
+  let best = -1
+  for (const [name, value] of [...locations.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    const n = score(value)
+    if (n > best) {
+      best = n
+      favorite = name
+    }
+  }
+  return favorite
 }
 
 function average(nums) {
